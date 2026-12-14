@@ -29,18 +29,19 @@ pub fn setup(app: &mut App) -> Result<()> {
     let scope = handle.asset_protocol_scope();
     scope.allow_directory(paths.root.join("data"), true)?;
     scope.allow_directory(&paths.bundled, true)?;
-    let main_webview = paths.webview_main();
-    let overlay_webview = paths.webview_overlay();
-    let legacy_webview = paths.root.join("webview");
-    if legacy_webview.exists() {
-        let _ = std::fs::remove_dir_all(&legacy_webview);
+    for stale in ["webview-main", "webview-overlay"] {
+        let dir = paths.root.join(stale);
+        if dir.exists() {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
+    let webview = paths.webview();
     app.manage(paths);
     app.manage(LcuConnection::new()?);
     app.manage(LiveClient::new()?);
     app.manage(Overlay::default());
-    main_window::create(&handle, &main_webview)?;
-    overlay::create(&handle, &overlay_webview)?;
+    main_window::create(&handle, &webview)?;
+    overlay::create(&handle, &webview)?;
     tracker::spawn(handle);
     Ok(())
 }

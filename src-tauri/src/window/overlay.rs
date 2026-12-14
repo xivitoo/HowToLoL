@@ -9,6 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 use crate::error::{Error, Result};
+use crate::storage::paths::DataPaths;
 use crate::window::win32;
 
 pub const LABEL: &str = "overlay";
@@ -64,7 +65,7 @@ impl Overlay {
     }
 
     pub fn apply(&self, app: &AppHandle, visible: bool, interactive: bool) -> Result<()> {
-        let window = window(app)?;
+        let window = ensure_window(app)?;
         self.update(|s| {
             s.visible = visible;
             s.interactive = interactive;
@@ -90,19 +91,28 @@ impl Overlay {
 
     pub fn set_scale(&self, app: &AppHandle, scale: f64) -> Result<()> {
         let state = self.update(|s| s.scale = scale.clamp(*SCALE.start(), *SCALE.end()));
-        window(app)?.set_zoom(state.scale)?;
+        ensure_window(app)?.set_zoom(state.scale)?;
         fit(app, state)
     }
 }
 
 /// The window is exactly as big as the zoomed widget.
 fn fit(app: &AppHandle, state: OverlayState) -> Result<()> {
-    window(app)?.set_size(LogicalSize::new((WIDTH * state.scale).round(), (state.height * state.scale).round()))?;
+    ensure_window(app)?.set_size(LogicalSize::new((WIDTH * state.scale).round(), (state.height * state.scale).round()))?;
     Ok(())
 }
 
 pub fn window(app: &AppHandle) -> Result<WebviewWindow> {
     app.get_webview_window(LABEL).ok_or_else(|| Error::Other("overlay window missing".into()))
+}
+
+fn ensure_window(app: &AppHandle) -> Result<WebviewWindow> {
+    if let Some(w) = app.get_webview_window(LABEL) {
+        return Ok(w);
+    }
+    let webview_data = app.state::<DataPaths>().webview();
+    create(app, &webview_data)?;
+    window(app)
 }
 
 /// Created hidden at start-up, at the right edge of the primary screen's work area; the
@@ -148,11 +158,11 @@ fn window_scale(app: &AppHandle) -> f64 {
 }
 
 pub fn place(app: &AppHandle, x: f64, y: f64) -> Result<()> {
-    window(app)?.set_position(LogicalPosition::new(x, y))?;
+    ensure_window(app)?.set_position(LogicalPosition::new(x, y))?;
     Ok(())
 }
 
 pub fn reload(app: &AppHandle) -> Result<()> {
-    window(app)?.eval("location.reload()")?;
+    ensure_window(app)?.eval("location.reload()")?;
     Ok(())
 }
