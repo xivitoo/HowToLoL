@@ -1,3 +1,4 @@
+# Dependencias y builds
 node_modules/
 build/
 dist/
@@ -5,6 +6,15 @@ coverage/
 resources/
 release/
 src-tauri/target/
+
+# Archivos innecesarios para la app y el instalador Windows
+scripts/docker-build.js
+scripts/make-icon.ps1
+scripts/release-manifests.js
+public/favicon.svg
+server.js
+
+# Entorno y restos de plantilla
 .aistudio/
 metadata.json
 bun.lock

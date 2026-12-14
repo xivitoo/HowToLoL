@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 jobs:
-  test:
-    name: Tests & Typecheck
+  build-and-release:
+    name: Test, Build & Release EXE
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -21,10 +21,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: 'npm'
 
       - name: Install dependencies
-        shell: pwsh
-        run: if (Test-Path package-lock.json) { npm ci } else { npm install }
+        run: npm ci
 
       - name: Fetch champion and item database
         run: npm run fetch-data
@@ -35,19 +35,6 @@ jobs:
       - name: Run typecheck
         run: npm run typecheck
 
-  build-and-release:
-    name: Build & Release EXE
-    needs: test
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
@@ -55,13 +42,6 @@ jobs:
         uses: swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
-
-      - name: Install dependencies
-        shell: pwsh
-        run: if (Test-Path package-lock.json) { npm ci } else { npm install }
-
-      - name: Fetch champion and item database
-        run: npm run fetch-data
 
       - name: Sanitize Tauri signing key
         shell: pwsh

@@ -40,9 +40,10 @@
       "../resources/data/": "database/"
     },
     "createUpdaterArtifacts": true,
-    "windows": {
+     "windows": {
       "nsis": {
         "installMode": "currentUser",
+        "compression": "lzma",
         "installerHooks": "./windows/hooks.nsh",
         "installerIcon": "icons/icon.ico",
         "languages": [
