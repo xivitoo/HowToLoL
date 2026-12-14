@@ -1,14 +1,14 @@
 // Player sheet: one player of a live or past match — what they have in this game and, from the
 // League client, their rank, recent results, champions, roles and play style.
 import type { Role } from '../../../core/data/types.ts';
-import type { Rank } from '../../../core/lcu/types.ts';
+import type { PlayerRanks, Rank } from '../../../core/lcu/types.ts';
 import type { Scores } from '../../../core/live/types.ts';
 import { isDemoPuuid } from '../../../core/demo/players.ts';
 import { useService, useStore } from '../../../shared/hooks/services.tsx';
 import { useAsync } from '../../../shared/hooks/useAsync.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
 import { RoleIcon } from '../../../shared/ui/icons.tsx';
-import { RankBadge } from '../../../shared/ui/RankBadge.tsx';
+import { RankPair } from '../../../shared/ui/RankBadge.tsx';
 import { ClientService } from '../../client/index.ts';
 import { ChampIcon, RuneIcon, SummonerIcon, useGameData } from '../../database/index.ts';
 import { MatchHistoryService } from '../MatchHistoryService.ts';
@@ -21,6 +21,7 @@ export interface SheetPlayer {
   championId: string | null;
   position?: Role | null;
   rank?: Rank | null;
+  ranks?: PlayerRanks | null;
   level?: number;
   items?: number[];
   scores?: Scores;
@@ -48,7 +49,7 @@ export function PlayerSheet({ player: p, ally }: { player: SheetPlayer; ally: bo
           <div className="chips">
             {p.position ? <span className="role-badge"><RoleIcon role={p.position} />{t(`role.${p.position}`)}</span> : null}
             {ally === null ? null : <span className={`chip ${ally ? 'teal' : 'minus'}`}>{t(ally ? 'player.ally' : 'player.enemy')}</span>}
-            <RankBadge rank={p.rank} />
+            <RankPair ranks={p.ranks} fallback={p.rank} />
           </div>
         </div>
         <div className="sheet-loadout">{(p.spells || []).filter(Boolean).map((id, i) => <SummonerIcon key={i} id={id} />)}{p.keystone ? <RuneIcon id={p.keystone} /> : null}</div>

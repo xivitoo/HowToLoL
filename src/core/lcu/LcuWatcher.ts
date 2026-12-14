@@ -109,7 +109,7 @@ export class LcuWatcher {
   }
 
   // The teams appear in the gameflow session a moment after the game starts; retry until they do.
-  private async loadRoster() {
+  private async loadRoster(attempt = 0) {
     clearTimeout(this.rosterTimer);
     const db = this.options.getDb();
     if (!db || !this.supported || this.phase !== 'InProgress') return;
@@ -119,8 +119,8 @@ export class LcuWatcher {
       roster = await fetchRoster(this.lcu, session, db, this.mode ? this.mode.rankedQueue : 'RANKED_SOLO_5x5');
     } catch { /* retried below */ }
     if (this.phase !== 'InProgress') return;
-    if (roster) this.setRoster(roster);
-    else this.rosterTimer = setTimeout(() => { void this.loadRoster(); }, ROSTER_RETRY_MS);
+    if (roster && (roster.some((p) => p.puuid) || attempt >= 6)) this.setRoster(roster);
+    else this.rosterTimer = setTimeout(() => { void this.loadRoster(attempt + 1); }, ROSTER_RETRY_MS);
   }
 
   setRoster(roster: RosterEntry[] | null) {
