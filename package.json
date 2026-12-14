@@ -1,7 +1,7 @@
 {
   "name": "howtolol",
   "productName": "HowToLoL",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "HowToLoL by XivIoT — Windows desktop assistant for League of Legends: counter-picks in champion select, item builds against your lane opponent, champion and item database.",
   "private": true,
   "type": "module",
