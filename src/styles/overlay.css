@@ -1,0 +1,74 @@
+/* In-game overlay widget: compact, transparent window over the game. */
+html, body.overlay-body { background: transparent !important; background-image: none !important; overflow: hidden; }
+body.overlay-body { display: block; padding: 6px; }
+
+.widget {
+  display: grid; gap: 8px; padding: 10px 12px; border-radius: 6px;
+  background: rgba(1, 10, 19, 0.86); border: 1px solid rgba(200, 170, 110, 0.55);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55); transition: opacity 0.2s;
+}
+.widget.move { border: 1px dashed var(--teal); cursor: move; user-select: none; }
+.w-size { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); cursor: default; }
+.w-size input { flex: 1; min-width: 0; margin: 0; accent-color: var(--gold); cursor: pointer; }
+
+.w-head { display: flex; align-items: center; gap: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold); }
+.w-head .spacer { flex: 1; }
+.w-move {
+  display: grid; place-items: center; width: 22px; height: 22px; margin: -3px -4px -3px 0; border-radius: 4px;
+  font-size: 15px; color: var(--muted); border: 1px solid rgba(200, 170, 110, 0.35); cursor: pointer;
+}
+.w-move.on { color: var(--teal); border-color: var(--teal); }
+.w-head .gold-text { font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+
+.w-next { display: flex; gap: 10px; align-items: center; }
+.w-next .item-icon { width: 48px; height: 48px; border-width: 2px; }
+.w-next.afford .item-icon { border-color: var(--green); box-shadow: 0 0 12px rgba(63, 178, 127, 0.7); }
+.w-next-name { color: var(--gold-hi); font-weight: 700; font-size: 14px; line-height: 1.2; }
+.w-next-cost { font-size: 12px; }
+.w-next .chip { margin-top: 3px; font-size: 11px; }
+.w-why { margin-top: 3px; font-size: 11px; line-height: 1.25; color: var(--teal); }
+
+.w-strip { display: flex; gap: 4px; }
+.w-strip .item-icon { width: 30px; height: 30px; }
+.w-strip .owned .item-icon { border-color: var(--green); opacity: 0.55; }
+
+.w-skill { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text); }
+.w-skill .skill-key { position: relative; flex: none; width: 28px; height: 28px; border: 1px solid var(--gold-dim); }
+.w-skill .skill-key img { width: 100%; height: 100%; }
+.w-skill .skill-key span { position: absolute; right: -4px; bottom: -4px; width: 15px; height: 15px; display: grid; place-items: center; font-size: 9px; font-weight: 700; background: var(--bg-0); border: 1px solid var(--gold-dim); color: var(--gold-hi); }
+.w-skill strong { color: var(--gold-hi); }
+.w-opp { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11px; color: var(--muted); }
+.w-opp .item-icon { width: 22px; height: 22px; }
+.w-hint { font-size: 11px; color: var(--teal); text-align: center; }
+.w-muted { font-size: 12px; color: var(--muted); }
+
+/* Next purchase just became affordable */
+.widget.pulse { animation: w-pulse 1.2s ease-out 3; }
+@keyframes w-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(63, 178, 127, 0.9), 0 6px 24px rgba(0, 0, 0, 0.55); border-color: var(--green); }
+  100% { box-shadow: 0 0 0 14px rgba(63, 178, 127, 0), 0 6px 24px rgba(0, 0, 0, 0.55); }
+}
+
+.w-buy { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 6px; border: 1px solid rgba(63, 178, 127, 0.5); border-radius: 4px; background: rgba(63, 178, 127, 0.1); }
+.w-buy .item-icon { width: 26px; height: 26px; }
+.w-buy strong { color: var(--gold-hi); }
+
+/* Item name on hover: compact, the window is only as big as the widget */
+.overlay-body .tooltip { max-width: 220px; padding: 4px 8px; font-size: 12px; }
+.tt-name { color: var(--gold-hi); font-weight: 700; white-space: nowrap; }
+/* Persistent optimal buy state */
+.widget.ready-full {
+  border-color: var(--green);
+  box-shadow: 0 0 16px rgba(63, 178, 127, 0.38), 0 6px 24px rgba(0, 0, 0, 0.55);
+}
+.widget.ready-part {
+  border-color: rgba(10, 200, 185, 0.75);
+}
+.w-buy.ready {
+  border-color: var(--green);
+  background: rgba(63, 178, 127, 0.16);
+}
+.w-buy .chip {
+  margin-left: auto;
+  font-size: 10px;
+}

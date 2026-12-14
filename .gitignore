@@ -1,0 +1,15 @@
+node_modules/
+build/
+dist/
+coverage/
+resources/
+release/
+src-tauri/target/
+.aistudio/
+metadata.json
+bun.lock
+public/assets/
+.DS_Store
+*.log
+.env*
+!.env.example

@@ -1,0 +1,93 @@
+/* Hextech-inspired theme: deep navy, gold trims, teal accents. */
+:root {
+  --bg-0: #010a13;
+  --bg-1: #091428;
+  --bg-2: #0e1d33;
+  --bg-3: #15263f;
+  --line: #1e2d42;
+  --line-gold: #463714;
+  --gold: #c8aa6e;
+  --gold-hi: #f0e6d2;
+  --gold-dim: #785a28;
+  --teal: #0ac8b9;
+  --blue: #0397ab;
+  --text: #cdbe91;
+  --muted: #8a8f9c;
+  --green: #3fb27f;
+  --red: #e84057;
+  --ad: #ff9b3d;
+  --ap: #6fa8ff;
+  --radius: 4px;
+  --font: "Segoe UI", "Segoe UI Variable", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg-0);
+  background-image: radial-gradient(1200px 600px at 70% -10%, rgba(10, 200, 185, 0.07), transparent 60%),
+    radial-gradient(900px 500px at 0% 110%, rgba(200, 170, 110, 0.06), transparent 60%);
+  color: var(--text);
+  font: 14px/1.45 var(--font);
+  overflow: hidden;
+  user-select: none;
+}
+h1, h2, h3, h4 { margin: 0; color: var(--gold-hi); font-weight: 600; letter-spacing: 0.04em; }
+h1 { font-size: 22px; text-transform: uppercase; }
+h2 { font-size: 15px; text-transform: uppercase; color: var(--gold); }
+h3 { font-size: 14px; }
+p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+img { display: block; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg-3); border: 2px solid var(--bg-0); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--gold-dim); }
+
+/* Title bar: layout in shared/ui/titlebar/titlebar.css, HowToLoL's colours and status pills here */
+:root {
+  --titlebar-bg: linear-gradient(180deg, #0a1628, #050e1b);
+  --titlebar-line: var(--line-gold);
+  --titlebar-text: var(--gold-hi);
+  --titlebar-button: var(--muted);
+  --titlebar-button-hover: var(--bg-3);
+  --titlebar-button-hover-text: var(--gold-hi);
+  --titlebar-button-press: var(--bg-2);
+  --window-border: var(--line-gold);
+}
+.brand-hex {
+  width: 18px; height: 20px; background: linear-gradient(160deg, var(--gold-hi), var(--gold-dim));
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); position: relative;
+}
+.brand-hex::after { content: ""; position: absolute; inset: 4px; background: var(--teal); clip-path: inherit; }
+.about-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; color: var(--gold-hi); }
+.status-pill, .phase-pill, .patch-pill, .profile-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border-radius: 11px;
+  background: var(--bg-2); border: 1px solid var(--line); font-size: 11px; color: var(--muted);
+}
+.status-pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 6px var(--red); }
+.status-pill.on i { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.status-pill.on { color: var(--gold-hi); }
+.phase-pill:empty, .profile-pill:empty { display: none; }
+.profile-pill { color: var(--gold-hi); border-color: var(--line-gold); }
+.phase-pill { color: var(--teal); border-color: rgba(10, 200, 185, 0.35); }
+
+/* Layout */
+.shell { display: flex; height: calc(100% - var(--titlebar-height)); }
+.sidebar {
+  width: 88px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px;
+  background: linear-gradient(180deg, var(--bg-1), var(--bg-0)); border-right: 1px solid var(--line);
+}
+.nav-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 1px solid transparent;
+  border-radius: var(--radius); background: transparent; color: var(--muted); cursor: pointer; font-size: 11px; letter-spacing: 0.03em;
+}
+.nav-btn svg { width: 24px; height: 24px; }
+.nav-btn:hover { color: var(--gold-hi); background: var(--bg-2); }
+.nav-btn.active { color: var(--gold-hi); border-color: var(--gold-dim); background: linear-gradient(180deg, rgba(200, 170, 110, 0.12), transparent); }
+.view { flex: 1; overflow: auto; padding: 22px 26px 30px; }
+.view-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+.view-head .spacer { flex: 1; }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
