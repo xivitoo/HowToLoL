@@ -32,7 +32,9 @@ export async function startApp(): Promise<StartedApp> {
   const { language, leagueDir, alwaysOnTop } = settings.value;
   i18n.setLanguage(language);
   await database.load(language);
-  void database.autoUpdate().then((updated) => { if (updated) overlay.reload(); });
+  void database.autoUpdate().then((updated) => {
+    if (updated && client.phase !== 'InProgress') overlay.reload();
+  });
   await account.restoreLastPlayed();
 
   // Automatically syncs the adapted Item Set into the LoL client shop at match start, on lane-swap, or when build adapts.

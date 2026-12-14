@@ -35,9 +35,14 @@ impl DataPaths {
         join_relative(&self.bundled, rel)
     }
 
-    /// The WebView2 profile (cache, local storage) of both windows.
-    pub fn webview(&self) -> PathBuf {
-        self.root.join("webview")
+    /// Separate WebView2 profiles so a DirectComposition glitch in the transparent overlay
+    /// never freezes the main window's GPU process.
+    pub fn webview_main(&self) -> PathBuf {
+        self.root.join("webview-main")
+    }
+
+    pub fn webview_overlay(&self) -> PathBuf {
+        self.root.join("webview-overlay")
     }
 }
 

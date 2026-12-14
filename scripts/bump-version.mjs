@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkgPath = path.join(root, 'package.json');
 const lockPath = path.join(root, 'package-lock.json');
+const cargoPath = path.join(root, 'src-tauri', 'Cargo.toml');
 
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-const match = String(pkg.version || '1.0.1').match(/^(\d+)\.(\d+)\.(\d+)$/);
+const match = String(pkg.version || '1.0.4').match(/^(\d+)\.(\d+)\.(\d+)$/);
 
 if (!match) {
   throw new Error(`Formato de versión no válido en package.json: ${pkg.version}`);
@@ -35,6 +36,12 @@ if (fs.existsSync(lockPath)) {
     lock.packages[''].version = nextVersion;
   }
   fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n', 'utf8');
+}
+
+if (fs.existsSync(cargoPath)) {
+  const cargo = fs.readFileSync(cargoPath, 'utf8');
+  const updatedCargo = cargo.replace(/^version\s*=\s*"[^"]+"/m, `version = "${nextVersion}"`);
+  fs.writeFileSync(cargoPath, updatedCargo, 'utf8');
 }
 
 console.log(nextVersion);

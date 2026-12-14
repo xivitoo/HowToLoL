@@ -10,7 +10,7 @@ use crate::lcu::live::LiveClient;
 use crate::storage::migrate::migrate_electron_data;
 use crate::storage::paths::DataPaths;
 use crate::window::overlay::{self, Overlay};
-use crate::window::{fatal, main_window, tracker};
+use crate::window::{fatal, main_window, tracker, win32};
 
 pub fn setup(app: &mut App) -> Result<()> {
     let handle = app.handle().clone();
@@ -29,13 +29,18 @@ pub fn setup(app: &mut App) -> Result<()> {
     let scope = handle.asset_protocol_scope();
     scope.allow_directory(paths.root.join("data"), true)?;
     scope.allow_directory(&paths.bundled, true)?;
-    let webview = paths.webview();
+    let main_webview = paths.webview_main();
+    let overlay_webview = paths.webview_overlay();
+    let legacy_webview = paths.root.join("webview");
+    if legacy_webview.exists() {
+        let _ = std::fs::remove_dir_all(&legacy_webview);
+    }
     app.manage(paths);
     app.manage(LcuConnection::new()?);
     app.manage(LiveClient::new()?);
     app.manage(Overlay::default());
-    main_window::create(&handle, &webview)?;
-    overlay::create(&handle, &webview)?;
+    main_window::create(&handle, &main_webview)?;
+    overlay::create(&handle, &overlay_webview)?;
     tracker::spawn(handle);
     Ok(())
 }
@@ -57,7 +62,15 @@ fn migrate(handle: &AppHandle, paths: &DataPaths) {
 }
 
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
-    if window.label() == main_window::LABEL && matches!(event, WindowEvent::Destroyed) {
-        window.app_handle().exit(0);
+    if window.label() == main_window::LABEL {
+        match event {
+            WindowEvent::Destroyed => window.app_handle().exit(0),
+            WindowEvent::Focused(true) => {
+                if let Some(w) = window.app_handle().get_webview_window(main_window::LABEL) {
+                    win32::refresh_frame(&w);
+                }
+            }
+            _ => {}
+        }
     }
 }
