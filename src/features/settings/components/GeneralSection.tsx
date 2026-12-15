@@ -9,7 +9,16 @@ import { SettingsService } from '../SettingsService.ts';
 import { SettingRow } from './SettingRow.tsx';
 
 const LANGUAGE_NAMES: Record<string, string> = { en: 'English', es: 'Español' };
-type Flag = 'alwaysOnTop' | 'autoOpenDraft' | 'autoOpenLive' | 'flashOnD';
+type Flag =
+  | 'alwaysOnTop'
+  | 'autoOpenDraft'
+  | 'autoOpenLive'
+  | 'autoAcceptQueue'
+  | 'autoPreselectPick'
+  | 'autoPreselectBan'
+  | 'autoImportRunes'
+  | 'autoImportSpells'
+  | 'flashOnD';
 
 export function GeneralSection() {
   const t = useT();
@@ -30,6 +39,11 @@ export function GeneralSection() {
       <SettingRow label={t('settings.alwaysOnTop')}>{toggle('alwaysOnTop')}</SettingRow>
       <SettingRow label={t('settings.autoOpenDraft')}>{toggle('autoOpenDraft')}</SettingRow>
       <SettingRow label={t('settings.autoOpenLive')}>{toggle('autoOpenLive')}</SettingRow>
+      <SettingRow label={t('settings.autoAcceptQueue')} hint={t('settings.autoAcceptQueueHint')}>{toggle('autoAcceptQueue')}</SettingRow>
+      <SettingRow label={t('settings.autoPreselectPick')} hint={t('settings.autoPreselectPickHint')}>{toggle('autoPreselectPick')}</SettingRow>
+      <SettingRow label={t('settings.autoPreselectBan')} hint={t('settings.autoPreselectBanHint')}>{toggle('autoPreselectBan')}</SettingRow>
+      <SettingRow label={t('settings.autoImportRunes')} hint={t('settings.autoImportRunesHint')}>{toggle('autoImportRunes')}</SettingRow>
+      <SettingRow label={t('settings.autoImportSpells')} hint={t('settings.autoImportSpellsHint')}>{toggle('autoImportSpells')}</SettingRow>
       <SettingRow label={t('settings.flashOnD')} hint={t('settings.flashOnDHint')}>{toggle('flashOnD')}</SettingRow>
     </section>
   );

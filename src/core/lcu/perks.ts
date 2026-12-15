@@ -11,7 +11,12 @@ const FLASH = 4;
 
 export type ExportResult = { status: 'ok' | 'noSlot' };
 
-export async function exportRunePage(lcu: Lcu, runes: RunePage, name: string, { overwriteCurrent = false } = {}): Promise<ExportResult> {
+export async function exportRunePage(
+  lcu: Lcu,
+  runes: RunePage,
+  name: string,
+  { overwriteCurrent = false, reuseAppPage = false } = {},
+): Promise<ExportResult> {
   const pages: RawJson[] = await lcu.get('/lol-perks/v1/pages');
   const body = {
     name: `${PAGE_PREFIX}: ${name}`.slice(0, 25),
@@ -25,6 +30,17 @@ export async function exportRunePage(lcu: Lcu, runes: RunePage, name: string, { 
       try { await lcu.request('PUT', '/lol-perks/v1/currentpage', created.id); } catch { /* ignore */ }
     }
   };
+  if (reuseAppPage) {
+    const existingApp = pages.find(
+      (p) => p.isEditable && p.isDeletable && typeof p.name === 'string' && p.name.startsWith(`${PAGE_PREFIX}:`),
+    );
+    if (existingApp) {
+      await lcu.request('DELETE', `/lol-perks/v1/pages/${existingApp.id}`);
+      const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
+      await ensureCurrent(created);
+      return { status: 'ok' };
+    }
+  }
   try {
     const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
     await ensureCurrent(created);

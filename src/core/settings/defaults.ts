@@ -2,7 +2,7 @@
 // settings carried over from them load unchanged.
 import { DEFAULT_LANGUAGE } from '../data/locales.ts';
 
-export const PROFILE_KEYS = ['pool', 'counterOverrides', 'flashOnD'] as const;
+export const PROFILE_KEYS = ['pool', 'counterOverrides', 'preferredPicks', 'preferredBans', 'flashOnD'] as const;
 
 export interface OverlaySettings {
   enabled: boolean;
@@ -19,11 +19,19 @@ export interface SettingsData {
   leagueDir: string;
   // Champion ids per role.
   pool: Record<string, string[]>;
+  // Preferred pick / ban champion id per role for automatic preselection in Draft.
+  preferredPicks: Record<string, string | null>;
+  preferredBans: Record<string, string | null>;
   // Enemy champion id -> champions that beat it (replaces the curated list).
   counterOverrides: Record<string, string[]>;
   alwaysOnTop: boolean;
   autoOpenDraft: boolean;
   autoOpenLive: boolean;
+  autoImportRunes: boolean;
+  autoImportSpells: boolean;
+  autoAcceptQueue: boolean;
+  autoPreselectPick: boolean;
+  autoPreselectBan: boolean;
   flashOnD: boolean;
   overlay: OverlaySettings;
   profilesMigrated?: boolean;
@@ -35,10 +43,17 @@ export const DEFAULTS: SettingsData = {
   language: DEFAULT_LANGUAGE,
   leagueDir: '',
   pool: { TOP: [], JUNGLE: [], MIDDLE: [], BOTTOM: [], SUPPORT: [] },
+  preferredPicks: { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, SUPPORT: null },
+  preferredBans: { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, SUPPORT: null },
   counterOverrides: {},
   alwaysOnTop: false,
   autoOpenDraft: true,
   autoOpenLive: true,
+  autoImportRunes: false,
+  autoImportSpells: false,
+  autoAcceptQueue: false,
+  autoPreselectPick: false,
+  autoPreselectBan: false,
   flashOnD: true,
   overlay: {
     enabled: true,

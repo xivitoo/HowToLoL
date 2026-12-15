@@ -8,6 +8,7 @@ import { TooltipHost } from '../../shared/ui/overlays/TooltipHost.tsx';
 import { DatabaseService } from '../database/index.ts';
 import { Widget } from './components/Widget.tsx';
 import { useCursorTooltip } from './hooks/useCursorTooltip.tsx';
+import { useOverlayClick } from './hooks/useOverlayClick.ts';
 import { WIDGET_READY, WIDGET_UPDATE, type WidgetUpdate } from './types.ts';
 
 export function WidgetApp() {
@@ -16,6 +17,7 @@ export function WidgetApp() {
   const [update, setUpdate] = useState<WidgetUpdate | null>(null);
   const [language, setLanguage] = useState<string | null>(null);
   useCursorTooltip();
+  useOverlayClick(!!update?.state.moveMode);
 
   useEffect(() => {
     const off = windowMessages.listen<WidgetUpdate>(WIDGET_UPDATE, setUpdate);

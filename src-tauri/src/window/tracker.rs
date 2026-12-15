@@ -27,6 +27,12 @@ struct Cursor {
     y: f64,
 }
 
+#[derive(Clone, Serialize)]
+struct Click {
+    x: f64,
+    y: f64,
+}
+
 /// Whether a point of the window (physical pixels) is on the move button.
 fn on_button(state: &OverlayState, (x, y): (i32, i32), scale: f64) -> bool {
     let [bx, by, bw, bh] = state.button;
@@ -84,6 +90,12 @@ pub fn spawn(app: AppHandle) {
                 continue;
             }
             grip = None;
+            if new_press {
+                if let Some((x, y)) = inside {
+                    let click = Click { x: x as f64 / scale, y: y as f64 / scale };
+                    let _ = app.emit_to(overlay::LABEL, "overlay://click", click);
+                }
+            }
             match inside {
                 Some(at) if sent == Some(at) => {}
                 Some((x, y)) => {

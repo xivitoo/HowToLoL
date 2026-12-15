@@ -32,7 +32,10 @@ export function normalizeSession(session: RawJson, db: Db): SessionDraft | null 
     const champ = idOf(id);
     if (champ && !bans.includes(champ)) bans.push(champ);
   }
-  const current = actions.find((a) => a.isInProgress && a.actorCellId === session.localPlayerCellId);
+  const myPending = actions.filter((a) => a.actorCellId === session.localPlayerCellId && !a.completed);
+  const current = myPending.find((a) => a.isInProgress);
+  const pickAct = myPending.find((a) => a.type === 'pick');
+  const banAct = myPending.find((a) => a.type === 'ban');
 
   return {
     gameId: session.gameId,
@@ -41,5 +44,7 @@ export function normalizeSession(session: RawJson, db: Db): SessionDraft | null 
     theirTeam: (session.theirTeam || []).map((m: RawJson) => member(m, false)),
     bans,
     myAction: current ? { id: current.id, type: current.type } : null,
+    myPickAction: pickAct ? { id: pickAct.id, isInProgress: !!pickAct.isInProgress, championId: idOf(pickAct.championId) } : null,
+    myBanAction: banAct ? { id: banAct.id, isInProgress: !!banAct.isInProgress, championId: idOf(banAct.championId) } : null,
   };
 }

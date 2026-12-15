@@ -20,8 +20,8 @@ export class ExportService {
     return exportItemSet(this.client.lcu, build, champ.key, title, blockNames);
   }
 
-  async runePage(runes: RunePage, name: string, overwriteCurrent = false): Promise<ExportResult> {
-    const res = await exportRunePage(this.client.lcu, runes, name, { overwriteCurrent });
+  async runePage(runes: RunePage, name: string, overwriteCurrent = false, reuseAppPage = false): Promise<ExportResult> {
+    const res = await exportRunePage(this.client.lcu, runes, name, { overwriteCurrent, reuseAppPage });
     if (res.status === 'ok') {
       await this.client.refreshRunePage({
         name: `HowToLoL: ${name}`.slice(0, 25),

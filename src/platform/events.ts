@@ -28,6 +28,7 @@ export const nativeEvents = {
   downloadTick: (fn: (t: { done: number; total: number }) => void) => on('db://download', fn),
   overlayMoved: (fn: (p: { x: number; y: number }) => void) => on('overlay://moved', fn),
   overlayCursor: (fn: (c: { inside: boolean; x: number; y: number }) => void) => on('overlay://cursor', fn),
+  overlayClick: (fn: (c: { x: number; y: number }) => void) => on('overlay://click', fn),
   overlayMoveButton: (fn: () => void) => on('overlay://move-button', fn),
 };
 

@@ -1,6 +1,6 @@
 // User settings persisted as JSON in the app data folder. Settings tied to a League account
-// (champion pool, counter overrides, Flash key) live in that account's profile folder, so
-// several players sharing one computer each keep their own; the rest is shared.
+// (champion pool, counter overrides, preferred picks/bans, Flash key) live in that account's
+// profile folder, so several players sharing one computer each keep their own; the rest is shared.
 import { normalizeLanguage } from '../data/locales.ts';
 import { joinPath, queueWrite, readJson, type Storage } from '../shared/storage.ts';
 import { DEFAULTS, PROFILE_KEYS, type ProfileSettings, type SettingsData } from './defaults.ts';
@@ -8,6 +8,15 @@ import { DEFAULTS, PROFILE_KEYS, type ProfileSettings, type SettingsData } from 
 const pick = <T extends object>(obj: T, keys: readonly string[]): Partial<ProfileSettings> =>
   Object.fromEntries(keys.filter((k) => k in obj).map((k) => [k, (obj as Record<string, unknown>)[k]]));
 const toJson = (data: unknown) => JSON.stringify(data, null, 2);
+
+function mergeProfileMaps<T extends Partial<SettingsData>>(raw: T): T {
+  return {
+    ...raw,
+    ...(raw.pool ? { pool: { ...DEFAULTS.pool, ...raw.pool } } : {}),
+    ...(raw.preferredPicks ? { preferredPicks: { ...DEFAULTS.preferredPicks, ...raw.preferredPicks } } : {}),
+    ...(raw.preferredBans ? { preferredBans: { ...DEFAULTS.preferredBans, ...raw.preferredBans } } : {}),
+  };
+}
 
 export class Settings {
   private readonly storage: Storage;
@@ -25,12 +34,12 @@ export class Settings {
   async load(): Promise<this> {
     const saved = await readJson<Partial<SettingsData> | null>(this.storage, this.file, null);
     if (saved) {
-      this.data = {
+      this.data = mergeProfileMaps({
         ...DEFAULTS,
         ...saved,
         language: normalizeLanguage(saved.language),
         overlay: { ...DEFAULTS.overlay, ...(saved.overlay || {}) },
-      };
+      });
     }
     return this;
   }
@@ -43,7 +52,7 @@ export class Settings {
     if (!this.profileFile) return;
     const saved = await readJson<Partial<ProfileSettings> | null>(this.storage, this.profileFile, null);
     if (saved) {
-      this.profile = pick(saved, PROFILE_KEYS);
+      this.profile = mergeProfileMaps(pick(saved, PROFILE_KEYS));
       return;
     }
     this.profile = this.data.profilesMigrated ? pick(DEFAULTS, PROFILE_KEYS) : pick(this.data, PROFILE_KEYS);

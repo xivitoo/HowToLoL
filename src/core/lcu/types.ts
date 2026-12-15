@@ -72,6 +72,12 @@ export interface ClientRunePage {
   selectedPerkIds: number[];
 }
 
+export interface DraftAction {
+  id: number;
+  isInProgress: boolean;
+  championId: string | null;
+}
+
 export interface Draft {
   gameId: number;
   phase: string | null;
@@ -79,6 +85,8 @@ export interface Draft {
   theirTeam: DraftMember[];
   bans: string[];
   myAction: { id: number; type: string } | null;
+  myPickAction: DraftAction | null;
+  myBanAction: DraftAction | null;
   enemyRoles: Record<number, Role>;
   allyRoles: Record<number, Role>;
   myRunes: ClientRunePage | null;

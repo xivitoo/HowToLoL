@@ -4,10 +4,13 @@
 import { devOptions, mainWindow, UpdaterAdapter } from '../platform/index.ts';
 import type { ServiceRegistry } from '../shared/hooks/services.tsx';
 import { I18nService } from '../shared/i18n/I18nService.ts';
+import { ToastController } from '../shared/ui/overlays/ToastController.ts';
 import { AccountService } from '../features/account/index.ts';
 import { AppUpdateService } from '../features/appUpdate/index.ts';
-import { ExportService } from '../features/builds/index.ts';
+import { BuildService, ExportService } from '../features/builds/index.ts';
 import { ChampSelectService } from '../features/champSelect/index.ts';
+import { setupAutoDraft } from '../features/champSelect/autoDraft.ts';
+import { setupAutoLoadout } from '../features/champSelect/autoLoadout.ts';
 import { ClientService } from '../features/client/index.ts';
 import { DatabaseService } from '../features/database/index.ts';
 import { LiveGameService } from '../features/liveGame/index.ts';
@@ -27,6 +30,9 @@ export async function startApp(): Promise<StartedApp> {
   const account = r.get(AccountService);
   const overlay = r.get(OverlayService);
   const exporter = r.get(ExportService);
+  const builds = r.get(BuildService);
+  const champSelect = r.get(ChampSelectService);
+  const toast = r.get(ToastController);
 
   await settings.load();
   const { language, leagueDir, alwaysOnTop } = settings.value;
@@ -61,6 +67,9 @@ export async function startApp(): Promise<StartedApp> {
     void exporter.itemSet(model.build, title, blockNames).catch(() => { syncedItemSetKey = ''; });
   });
 
+  setupAutoDraft({ client, database, settings, manual: champSelect, i18n, toast });
+  setupAutoLoadout({ client, builds, exports: exporter, database, settings, manual: champSelect, i18n, toast });
+
   client.onPhase((phase) => { if (phase === 'None' || phase === 'Lobby') syncedItemSetKey = ''; });
   client.onConnected(() => { void account.loadAccount(); });
   settings.onChange((patch, next) => {
@@ -73,7 +82,7 @@ export async function startApp(): Promise<StartedApp> {
     }
   });
 
-  r.get(ChampSelectService).init();
+  champSelect.init();
   await overlay.init();
   r.get(AppUpdateService).start();
   client.start(leagueDir);
