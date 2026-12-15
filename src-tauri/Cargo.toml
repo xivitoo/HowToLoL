@@ -1,6 +1,6 @@
 [package]
 name = "howtolol"
-version = "1.1.0"
+version = "1.1.1"
 description = "HowToLoL by XivIoT — League of Legends assistant: counter-picks, builds, match history and an in-game widget"
 authors = ["XivIoT"]
 license = "MIT"
