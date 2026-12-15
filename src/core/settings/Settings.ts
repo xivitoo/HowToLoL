@@ -9,15 +9,6 @@ const pick = <T extends object>(obj: T, keys: readonly string[]): Partial<Profil
   Object.fromEntries(keys.filter((k) => k in obj).map((k) => [k, (obj as Record<string, unknown>)[k]]));
 const toJson = (data: unknown) => JSON.stringify(data, null, 2);
 
-function mergeProfileMaps<T extends Partial<SettingsData>>(raw: T): T {
-  return {
-    ...raw,
-    ...(raw.pool ? { pool: { ...DEFAULTS.pool, ...raw.pool } } : {}),
-    ...(raw.preferredPicks ? { preferredPicks: { ...DEFAULTS.preferredPicks, ...raw.preferredPicks } } : {}),
-    ...(raw.preferredBans ? { preferredBans: { ...DEFAULTS.preferredBans, ...raw.preferredBans } } : {}),
-  };
-}
-
 export class Settings {
   private readonly storage: Storage;
   private readonly file: string;
@@ -34,12 +25,12 @@ export class Settings {
   async load(): Promise<this> {
     const saved = await readJson<Partial<SettingsData> | null>(this.storage, this.file, null);
     if (saved) {
-      this.data = mergeProfileMaps({
+      this.data = {
         ...DEFAULTS,
         ...saved,
         language: normalizeLanguage(saved.language),
         overlay: { ...DEFAULTS.overlay, ...(saved.overlay || {}) },
-      });
+      };
     }
     return this;
   }
@@ -52,7 +43,7 @@ export class Settings {
     if (!this.profileFile) return;
     const saved = await readJson<Partial<ProfileSettings> | null>(this.storage, this.profileFile, null);
     if (saved) {
-      this.profile = mergeProfileMaps(pick(saved, PROFILE_KEYS));
+      this.profile = pick(saved, PROFILE_KEYS);
       return;
     }
     this.profile = this.data.profilesMigrated ? pick(DEFAULTS, PROFILE_KEYS) : pick(this.data, PROFILE_KEYS);
