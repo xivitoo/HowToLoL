@@ -1,25 +1,31 @@
-# Dependencias y builds
+# Dependencies & caches
 node_modules/
+.vitest/
+bun.lock
+coverage/
+*.tsbuildinfo
+
+# Build, generated data & installers
 build/
 dist/
-coverage/
 resources/
 release/
 src-tauri/target/
+src-tauri/gen/
+*.exe
+*.msi
+*.sig
 
-# Archivos innecesarios para la app y el instalador Windows
-scripts/docker-build.js
-scripts/make-icon.ps1
-scripts/release-manifests.js
-public/favicon.svg
-server.js
+# Local environment & editor files
+.env*
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/
 
-# Entorno y restos de plantilla
+# AI Studio / local exports
 .aistudio/
 metadata.json
-bun.lock
 public/assets/
-.DS_Store
-*.log
-.env*
-!.env.example

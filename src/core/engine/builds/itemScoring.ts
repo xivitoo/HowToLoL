@@ -1,8 +1,47 @@
 // How much an item is worth to an item style (a build class or a narrower style): gold value of its stats under the class
 // weights, a bonus for proven core items, and situational value against the enemy threats.
-import type { Champion, Item } from '../../data/types.ts';
+import type { Champion, Db, Item, MetaBootStat, MetaItemStat, MetaRoleBuild, Role } from '../../data/types.ts';
 import type { ItemStyle, Threats } from '../types.ts';
 import { effectScale } from './itemEffects.ts';
+
+export const META_MIN_GAMES = 20;
+export const META_WEIGHT = 0.6;
+export const ALGO_WEIGHT = 0.4;
+
+export function bayesianWinRate(wins: number, games: number, prior = 0.5, weight = 10): number {
+  if (games <= 0) return prior;
+  return (wins + weight * prior) / (games + weight);
+}
+
+export function getMetaRoleBuild(db: Db, championId: string, role: Role | string | null | undefined): MetaRoleBuild | null {
+  const byRole = db.metaBuilds?.champions?.[championId];
+  if (!byRole || !role) return null;
+  const entry = byRole[role as Role];
+  return entry && entry.games >= META_MIN_GAMES ? entry : null;
+}
+
+// Converts an empirical meta item stat into the same magnitude scale (~0..7.5) as algorithmic item scores.
+export function metaItemValue(stat: MetaItemStat, roleWinRate: number): number {
+  const prior = roleWinRate > 0 && roleWinRate < 1 ? roleWinRate : 0.5;
+  const bayesWr = bayesianWinRate(stat.wins, stat.games, prior, 10);
+  const popularity = Math.min(1, Math.max(0, stat.pickRate) / 0.32);
+  const wrDelta = Math.max(-0.8, Math.min(1.4, (bayesWr - prior) * 12));
+  return 2.6 + 3.8 * popularity + wrDelta;
+}
+
+// Converts an empirical meta boot stat into the algorithmic boot scale (~0..7.5).
+export function metaBootValue(stat: MetaBootStat, roleWinRate: number): number {
+  const prior = roleWinRate > 0 && roleWinRate < 1 ? roleWinRate : 0.5;
+  const bayesWr = bayesianWinRate(stat.wins, stat.games, prior, 10);
+  const popularity = Math.min(1, Math.max(0, stat.pickRate) / 0.45);
+  const wrDelta = Math.max(-0.6, Math.min(1.2, (bayesWr - prior) * 10));
+  return 2.0 + 4.2 * popularity + wrDelta;
+}
+
+// Blends 60% real high-elo meta score with 40% algorithmic score when meta data exists.
+export function blendMetaScore(algoScore: number, metaScore: number | null): number {
+  return metaScore === null ? algoScore : ALGO_WEIGHT * algoScore + META_WEIGHT * metaScore;
+}
 
 const GOLD: Record<string, number> = { ad: 35, ap: 20, armor: 20, mr: 18, hp: 2.67, as: 25, crit: 40, haste: 26.7, lethality: 30, armorPen: 40,
   magicPen: 46, magicPenFlat: 31, lifesteal: 37.5, omnivamp: 40, mana: 1.4, manaRegen: 3, hpRegen: 3, hsp: 66, tenacity: 10, msPct: 39 };

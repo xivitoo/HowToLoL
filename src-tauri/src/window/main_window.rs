@@ -15,7 +15,7 @@ pub fn create(app: &AppHandle, webview_data: &Path) -> Result<()> {
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
         .title("HowToLoL")
         .inner_size(1360.0, 860.0)
-        .min_inner_size(1100.0, 700.0)
+        .min_inner_size(560.0, 520.0)
         .decorations(false)
         .shadow(native_frame())
         .visible(false)

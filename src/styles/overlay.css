@@ -28,7 +28,7 @@ body.overlay-body { display: block; padding: 6px; }
 .w-next .chip { margin-top: 3px; font-size: 11px; }
 .w-why { margin-top: 3px; font-size: 11px; line-height: 1.25; color: var(--teal); }
 
-.w-strip { display: flex; gap: 4px; }
+.w-strip { display: flex; flex-wrap: wrap; gap: 4px; }
 .w-strip .item-icon { width: 30px; height: 30px; }
 .w-strip .owned .item-icon { border-color: var(--green); opacity: 0.55; }
 

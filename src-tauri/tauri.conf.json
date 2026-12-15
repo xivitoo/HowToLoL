@@ -6,7 +6,7 @@
   "identifier": "com.xiviot.howtolol",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:3000",
+    "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
@@ -43,7 +43,6 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "compression": "lzma",
         "installerHooks": "./windows/hooks.nsh",
         "installerIcon": "icons/icon.ico",
         "languages": [

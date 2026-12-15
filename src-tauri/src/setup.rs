@@ -10,7 +10,7 @@ use crate::lcu::live::LiveClient;
 use crate::storage::migrate::migrate_electron_data;
 use crate::storage::paths::DataPaths;
 use crate::window::overlay::{self, Overlay};
-use crate::window::{fatal, main_window, tracker, win32};
+use crate::window::{fatal, main_window, tracker};
 
 pub fn setup(app: &mut App) -> Result<()> {
     let handle = app.handle().clone();
@@ -29,12 +29,6 @@ pub fn setup(app: &mut App) -> Result<()> {
     let scope = handle.asset_protocol_scope();
     scope.allow_directory(paths.root.join("data"), true)?;
     scope.allow_directory(&paths.bundled, true)?;
-    for stale in ["webview-main", "webview-overlay"] {
-        let dir = paths.root.join(stale);
-        if dir.exists() {
-            let _ = std::fs::remove_dir_all(&dir);
-        }
-    }
     let webview = paths.webview();
     app.manage(paths);
     app.manage(LcuConnection::new()?);
@@ -63,15 +57,7 @@ fn migrate(handle: &AppHandle, paths: &DataPaths) {
 }
 
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
-    if window.label() == main_window::LABEL {
-        match event {
-            WindowEvent::Destroyed => window.app_handle().exit(0),
-            WindowEvent::Focused(true) => {
-                if let Some(w) = window.app_handle().get_webview_window(main_window::LABEL) {
-                    win32::refresh_frame(&w);
-                }
-            }
-            _ => {}
-        }
+    if window.label() == main_window::LABEL && matches!(event, WindowEvent::Destroyed) {
+        window.app_handle().exit(0);
     }
 }

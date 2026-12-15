@@ -12,9 +12,6 @@ mod window;
 use commands::{client, dev, downloads, files, widget};
 
 pub fn run() {
-    // Prevents WebView2 from freezing/suspending rendering while League of Legends covers the window.
-    std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGS", "--disable-features=CalculateNativeWinOcclusion");
-
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_http::init())

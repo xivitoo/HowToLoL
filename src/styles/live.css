@@ -1,31 +1,31 @@
 /* Runes, summoner spells, skill order, live match and the app update banner */
 body { display: flex; flex-direction: column; }
-.shell { flex: 1; min-height: 0; height: auto; }
+.shell { flex: 1; min-height: 0; min-width: 0; height: auto; }
 
 .update-banner {
-  display: flex; align-items: center; justify-content: center; gap: 14px; padding: 6px 16px; font-size: 13px;
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; padding: 6px 16px; font-size: 13px; text-align: center;
   background: linear-gradient(90deg, rgba(10, 200, 185, 0.18), rgba(200, 170, 110, 0.12)); border-bottom: 1px solid rgba(10, 200, 185, 0.4); color: var(--gold-hi);
 }
 .update-banner[hidden] { display: none; }
 
 /* Loadout */
-.loadout { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; margin-bottom: 14px; }
-.loadout-side { display: grid; gap: 14px; align-content: start; }
-.rune-page { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; margin-bottom: 10px; }
-.rune-col { display: grid; gap: 10px; align-content: start; }
+.loadout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+.loadout-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.rune-page { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; margin-bottom: 10px; }
+.rune-col { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .tree-head { display: flex; align-items: center; gap: 8px; color: var(--gold); text-transform: uppercase; font-size: 12px; letter-spacing: 0.06em; }
 .tree-head img { width: 22px; height: 22px; }
-.keystone { display: flex; align-items: center; gap: 12px; }
+.keystone { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .keystone strong { color: var(--gold-hi); font-size: 15px; }
 .rune-row, .shards { display: grid; gap: 8px; }
-.rune-cell { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.rune-cell { display: flex; align-items: center; gap: 10px; font-size: 13px; min-width: 0; }
 .rune-text { display: grid; gap: 2px; min-width: 0; }
 .rune-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 11px; line-height: 1.35; }
 /* Rune guide: keystone tip, enemy keystones (rune panel, Enemies tab, loading screen) */
 .rune-tip { margin: 0; font-size: 12px; line-height: 1.4; color: var(--text); }
 .rune-tip-label { color: var(--gold); font-weight: 700; margin-right: 6px; }
 .rune-watch-list { display: grid; gap: 8px; margin-bottom: 10px; }
-.rune-watch { display: flex; gap: 8px; align-items: flex-start; }
+.rune-watch { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
 .rune-watch-main { display: grid; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.35; }
 .rune-watch-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rune-watch-name strong { color: var(--gold-hi); }
@@ -37,13 +37,13 @@ body { display: flex; flex-direction: column; }
 .rune-icon.sm { width: 24px; height: 24px; }
 .rune-icon.shard img { width: 70%; height: 70%; }
 
-.skill-max { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; }
+.skill-max { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 6px 0 12px; }
 .skill-max .arrow { color: var(--gold-dim); font-size: 20px; }
-.skill-key { position: relative; width: 40px; height: 40px; border: 1px solid var(--gold-dim); }
+.skill-key { position: relative; width: 40px; height: 40px; border: 1px solid var(--gold-dim); flex: none; }
 .skill-key img { width: 100%; height: 100%; }
 .skill-key span { position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--bg-0); border: 1px solid var(--gold-dim); color: var(--gold-hi); }
-.skill-grid { display: grid; gap: 3px; overflow-x: auto; }
-.skill-row { display: grid; grid-template-columns: 22px repeat(18, minmax(18px, 1fr)); gap: 3px; }
+.skill-grid { display: grid; gap: 3px; overflow-x: auto; padding-bottom: 4px; }
+.skill-row { display: grid; grid-template-columns: 22px repeat(18, minmax(18px, 1fr)); gap: 3px; min-width: 400px; }
 .skill-label { color: var(--gold); font-weight: 700; font-size: 12px; display: grid; place-items: center; }
 .skill-cell { height: 20px; background: var(--bg-0); border: 1px solid var(--line); font-size: 10px; display: grid; place-items: center; color: var(--bg-0); }
 .skill-cell.on { background: linear-gradient(180deg, #0a5f66, #063a40); border-color: var(--teal); color: var(--gold-hi); }
@@ -53,25 +53,25 @@ body { display: flex; flex-direction: column; }
 .skill-cell.on.ult { background: linear-gradient(180deg, #785a28, #463714); border-color: var(--gold); }
 
 /* Live match */
-.empty-state { padding: 30px; text-align: center; display: grid; gap: 8px; }
+.empty-state { padding: clamp(18px, 3vw, 30px); text-align: center; display: grid; gap: 8px; }
 .live-gold { font-size: 18px; font-weight: 700; }
 .live-threats { margin-top: 10px; }
 .owned-wrap { position: relative; }
 .owned-wrap.owned::after { content: "✓"; position: absolute; right: -4px; top: -6px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; background: var(--green); color: #fff; }
 .owned-wrap.owned .item-icon { border-color: var(--green); }
-.next-body { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
+.next-body { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .next-body h3 { margin-bottom: 4px; }
 .next-body .chip { margin-top: 6px; }
-.next-parts { display: flex; gap: 6px; margin-top: 10px; }
+.next-parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .next-part.owned .item-icon { border-color: var(--green); opacity: 0.6; }
-.buy-now { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 6px 8px; border: 1px solid rgba(63, 178, 127, 0.45);
+.buy-now { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 6px 8px; border: 1px solid rgba(63, 178, 127, 0.45);
   border-radius: var(--radius); background: rgba(63, 178, 127, 0.08); }
 .buy-now strong { color: var(--gold-hi); }
 .enemy-title { color: var(--red); margin-bottom: 10px; }
 .ally-title { color: var(--teal); margin-bottom: 10px; }
-.live-kda { color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.live-kda { color: var(--gold-hi); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .live-items { gap: 4px; }
-.live-loadout { display: flex; align-items: center; gap: 3px; }
+.live-loadout { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
 .live-loadout .item-icon { width: 24px; height: 24px; }
 .live-loadout .rune-icon { margin-left: 4px; }
 .starters { margin: 10px 0 8px; }
@@ -83,13 +83,21 @@ body { display: flex; flex-direction: column; }
 .spell-slot { position: relative; }
 .spell-slot .item-icon { width: 30px; height: 30px; }
 .spell-slot kbd { position: absolute; right: -4px; bottom: -4px; font: 700 9px var(--font); padding: 0 3px; background: var(--bg-0); border: 1px solid var(--gold-dim); color: var(--gold-hi); }
-.sit-item { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: var(--radius); margin: 0 8px 8px 0; flex-wrap: wrap; }
+.sit-item { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: var(--radius); margin: 0 8px 8px 0; flex-wrap: wrap; max-width: 100%; }
 
 /* Loading screen: both teams with briefs before the game reports data */
-.roster-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.roster-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; align-items: start; }
 .roster-list { display: grid; gap: 6px; }
-.roster-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; }
+.roster-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; min-width: 0; }
 .roster-row.me { border-color: rgba(10, 200, 185, 0.5); background: linear-gradient(90deg, rgba(10, 200, 185, 0.12), transparent); }
 .roster-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .roster-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .roster-name strong { color: var(--gold-hi); }
+
+@media (max-width: 1020px) {
+  .loadout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 680px) {
+  .rune-page { grid-template-columns: 1fr; gap: 14px; }
+}

@@ -10,6 +10,7 @@ import { fetchRoster, ranksFrom, withMyPosition } from './roster.ts';
 import type { ClientRunePage, Draft, GameMode, LcuConnection, LcuEvent, LcuStatus, PlayerRanks, RosterEntry } from './types.ts';
 
 const ROSTER_RETRY_MS = 5000;
+const RUNE_POLL_MS = 1500;
 
 export type WatcherMessage =
   | ['lcu:status', LcuStatus] | ['lcu:phase', string] | ['lcu:mode', GameMode | null]
@@ -21,6 +22,7 @@ export interface WatcherOptions {
   getPuuid?: () => string | null;
   send: (...message: WatcherMessage) => void;
   onPhase?: (phase: string, mode: GameMode | null) => void;
+  runePollMs?: number;
 }
 
 // A connection that never connects (tests, no client).
@@ -32,8 +34,22 @@ const offline: LcuConnection = {
   request: () => Promise.reject(new Error('LCU not connected')),
 };
 
-const pageOf = (p: RawJson): ClientRunePage | null => (p && p.selectedPerkIds && p.selectedPerkIds.length
+const pageOf = (p: RawJson): ClientRunePage | null => (p && Array.isArray(p.selectedPerkIds) && p.selectedPerkIds.length
   ? { name: p.name, primaryStyleId: p.primaryStyleId, subStyleId: p.subStyleId, selectedPerkIds: p.selectedPerkIds } : null);
+
+function sameRunePage(a: ClientRunePage | null, b: ClientRunePage | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (a.name !== b.name || a.primaryStyleId !== b.primaryStyleId || a.subStyleId !== b.subStyleId) return false;
+  if (a.selectedPerkIds.length !== b.selectedPerkIds.length) return false;
+  return a.selectedPerkIds.every((id, i) => id === b.selectedPerkIds[i]);
+}
+
+function unrefTimer(timer: ReturnType<typeof setTimeout>) {
+  if (timer && typeof timer === 'object' && 'unref' in timer && typeof timer.unref === 'function') {
+    timer.unref();
+  }
+}
 
 export class LcuWatcher {
   readonly lcu: LcuConnection;
@@ -47,6 +63,7 @@ export class LcuWatcher {
   // The role the player chose in Draft: their position in modes without assigned roles.
   private myRole: Role | null = null;
   private rosterTimer: ReturnType<typeof setTimeout> | undefined;
+  private runeTimer: ReturnType<typeof setTimeout> | undefined;
   mastery: Record<number, number> = {};
   pickable: number[] = [];
   private runePage: RawJson = null;
@@ -63,6 +80,13 @@ export class LcuWatcher {
 
   start(leagueDir: string) { this.lcu.start(leagueDir); }
 
+  stop() {
+    clearTimeout(this.rosterTimer);
+    clearTimeout(this.runeTimer);
+    this.rosterTimer = undefined;
+    this.runeTimer = undefined;
+  }
+
   // false only when the mode is known and unsupported (ARAM, blind pick, custom games off the Rift…).
   get supported() { return !this.mode || this.mode.supported; }
 
@@ -71,7 +95,15 @@ export class LcuWatcher {
   private async handleStatus(status: LcuStatus) {
     this.status = status;
     this.send('lcu:status', status);
-    if (!status.connected) { this.draftRanks.clear(); this.loadingDraftRanks.clear(); this.setDraft(null); await this.setPhase('None'); return; }
+    if (!status.connected) {
+      this.stop();
+      this.draftRanks.clear();
+      this.loadingDraftRanks.clear();
+      this.runePage = null;
+      this.setDraft(null);
+      await this.setPhase('None');
+      return;
+    }
     try {
       const list: RawJson[] = await this.lcu.get('/lol-champion-mastery/v1/local-player/champion-mastery');
       this.mastery = Object.fromEntries((list || []).map((m) => [m.championId, m.championPoints]));
@@ -82,7 +114,17 @@ export class LcuWatcher {
 
   private handleEvent({ uri, eventType, data }: LcuEvent) {
     if (uri === '/lol-gameflow/v1/gameflow-phase') void this.setPhase(data);
-    if (uri === '/lol-perks/v1/currentpage') this.setRunePage(eventType === 'Delete' ? null : data);
+    if (uri === '/lol-perks/v1/currentpage') {
+      if (eventType === 'Delete') void this.refreshRunePage();
+      else this.setRunePage(data);
+    }
+    if (uri.startsWith('/lol-perks/v1/pages')) {
+      if (eventType !== 'Delete' && data && data.current === true && Array.isArray(data.selectedPerkIds) && data.selectedPerkIds.length) {
+        this.setRunePage(data);
+      } else {
+        void this.refreshRunePage();
+      }
+    }
     if (uri === '/lol-champ-select/v1/session') {
       if (eventType === 'Delete') this.setDraft(null);
       else void this.refreshSession(data);
@@ -136,15 +178,57 @@ export class LcuWatcher {
     if (this.clientRoster) this.setRoster(this.clientRoster);
   }
 
+  async refreshRunePage(fallback?: ClientRunePage): Promise<ClientRunePage | null> {
+    try {
+      const page = await this.lcu.get('/lol-perks/v1/currentpage');
+      const parsed = pageOf(page);
+      if (parsed) {
+        this.setRunePage(page);
+        return parsed;
+      }
+      if (!fallback) this.setRunePage(null);
+    } catch { /* use fallback if provided */ }
+    if (fallback) {
+      this.setRunePage(fallback);
+      return fallback;
+    }
+    return pageOf(this.runePage);
+  }
+
+  async refreshChampSelect(): Promise<void> {
+    try {
+      await this.refreshSession(await this.lcu.get('/lol-champ-select/v1/session'));
+    } catch { /* not in champ select */ }
+  }
+
+  private scheduleRunePoll() {
+    clearTimeout(this.runeTimer);
+    this.runeTimer = undefined;
+    if (!this.status.connected || !this.draft) return;
+    const interval = this.options.runePollMs ?? RUNE_POLL_MS;
+    if (interval <= 0) return;
+    this.runeTimer = setTimeout(() => {
+      void (async () => {
+        if (!this.status.connected || !this.draft) return;
+        await this.refreshRunePage();
+        this.scheduleRunePoll();
+      })();
+    }, interval);
+    unrefTimer(this.runeTimer);
+  }
+
   private async refreshSession(session: RawJson) {
     const db = this.options.getDb();
     if (!db || !this.supported) return;
     const base = normalizeSession(session, db);
     if (!base) { this.setDraft(null); return; }
-    if (!this.draft || this.draft.gameId !== base.gameId) {
+    const isNewGame = !this.draft || this.draft.gameId !== base.gameId;
+    if (isNewGame) {
       this.draftRanks.clear();
       this.loadingDraftRanks.clear();
       try { this.pickable = await this.lcu.get('/lol-champ-select/v1/pickable-champion-ids'); } catch { this.pickable = []; }
+    }
+    if (isNewGame || !this.runePage) {
       try { this.runePage = await this.lcu.get('/lol-perks/v1/currentpage'); } catch { this.runePage = null; }
     }
     const myTeam = base.myTeam.map((m) => ({
@@ -191,12 +275,22 @@ export class LcuWatcher {
 
   // The rune page selected in the client changed (the player picked or edited a page).
   private setRunePage(page: RawJson) {
+    const prev = pageOf(this.runePage);
+    const next = pageOf(page);
     this.runePage = page;
-    if (this.draft) this.setDraft({ ...this.draft, myRunes: pageOf(page) });
+    if (!this.draft || sameRunePage(prev, next)) return;
+    this.setDraft({ ...this.draft, myRunes: next });
   }
 
   private setDraft(draft: Draft | null) {
     this.draft = draft;
+    if (!draft) {
+      this.runePage = null;
+      clearTimeout(this.runeTimer);
+      this.runeTimer = undefined;
+    } else if (this.status.connected && !this.runeTimer) {
+      this.scheduleRunePoll();
+    }
     this.send('lcu:draft', draft);
   }
 

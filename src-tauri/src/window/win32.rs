@@ -10,8 +10,7 @@ mod imp {
     use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetCursorPos, GetWindowRect, SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        SWP_NOZORDER, SW_SHOWNOACTIVATE,
+        GetCursorPos, GetWindowRect, SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE,
     };
 
     fn hwnd(window: &WebviewWindow) -> Option<HWND> {
@@ -29,14 +28,6 @@ mod imp {
         if let Some(h) = hwnd(window) {
             // SAFETY: as above; the flags keep position, size and focus unchanged.
             unsafe { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
-        }
-    }
-
-    /// Forces DWM / WebView2 to recalculate and repaint the window surface after returning from a game.
-    pub fn refresh_frame(window: &WebviewWindow) {
-        if let Some(h) = hwnd(window) {
-            // SAFETY: valid window handle owned by this process; flags preserve size, position, z-order and focus.
-            unsafe { SetWindowPos(h, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED) };
         }
     }
 
@@ -75,7 +66,6 @@ mod imp {
     use tauri::WebviewWindow;
     pub fn show_without_focus(window: &WebviewWindow) { let _ = window.show(); }
     pub fn keep_on_top(_: &WebviewWindow) {}
-    pub fn refresh_frame(_: &WebviewWindow) {}
     pub fn cursor_inside(_: &WebviewWindow) -> Option<(i32, i32)> { None }
     pub fn left_button_down() -> bool { false }
     pub fn move_to_cursor(_: &WebviewWindow, _: (i32, i32)) {}
@@ -83,7 +73,6 @@ mod imp {
 
 pub fn show_without_focus(window: &WebviewWindow) { imp::show_without_focus(window) }
 pub fn keep_on_top(window: &WebviewWindow) { imp::keep_on_top(window) }
-pub fn refresh_frame(window: &WebviewWindow) { imp::refresh_frame(window) }
 pub fn cursor_inside(window: &WebviewWindow) -> Option<(i32, i32)> { imp::cursor_inside(window) }
 pub fn left_button_down() -> bool { imp::left_button_down() }
 pub fn move_to_cursor(window: &WebviewWindow, grip: (i32, i32)) { imp::move_to_cursor(window, grip) }

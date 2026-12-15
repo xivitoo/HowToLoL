@@ -1,9 +1,27 @@
 // Vite: the main window (index.html) and the in-game widget (overlay.html) as two pages.
+// Keeps AI Studio preview dev server settings (port 3000, DISABLE_HMR, asset copy).
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'copy-unbundled-src-assets',
+      apply: 'build',
+      closeBundle(error?: Error): void {
+        if (error) return;
+        const distDir = path.resolve(__dirname, 'dist');
+        const srcAssets = path.resolve(__dirname, 'src/assets');
+        const distAssets = path.resolve(distDir, 'src/assets');
+        if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
+          fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
+        }
+      },
+    },
+  ],
   clearScreen: false,
   build: {
     target: 'es2022',
@@ -11,12 +29,11 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: false,
     chunkSizeWarningLimit: 2000,
-    rollupOptions: {
-      input: {
-        main: 'index.html',
-        overlay: 'overlay.html',
-      },
-    },
+    rollupOptions: { input: { main: 'index.html', overlay: 'overlay.html' } },
+  },
+  server: {
+    hmr: process.env.DISABLE_HMR !== 'true',
+    watch: process.env.DISABLE_HMR === 'true' ? null : {},
   },
   test: { include: ['test/**/*.test.ts'] },
 });

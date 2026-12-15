@@ -4,7 +4,21 @@ export { commands, errorMessage, type DataFolders, type DevOptions } from './com
 export { nativeEvents, windowMessages, type Unlisten } from './events.ts';
 export { TauriStorage } from './TauriStorage.ts';
 export { TauriLcuConnection } from './TauriLcuConnection.ts';
-export { assetUrl, builderIo, commitDatabase, databaseReader, dataFolders, fetchJson, startDatabaseBuild, type DatabaseSource } from './databaseFiles.ts';
+export {
+  assetUrl,
+  builderIo,
+  commitDatabase,
+  databaseReader,
+  dataFolders,
+  fetchJson,
+  fetchText,
+  META_BUILDS_URL,
+  readBundledMetaBuilds,
+  readUserMetaBuilds,
+  startDatabaseBuild,
+  writeUserMetaBuilds,
+  type DatabaseSource,
+} from './databaseFiles.ts';
 export { mainWindow, widgetWindow, openExternal } from './windows.ts';
 export { windowFrame } from './windowFrame.ts';
 export { registerHotkeys } from './shortcuts.ts';

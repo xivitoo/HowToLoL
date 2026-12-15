@@ -138,6 +138,7 @@
   "reason.riskyBlind": "Many known counters — risky blind pick",
   "reason.safeBlind": "Safe, versatile champion",
   "reason.hardMechanics": "Mechanically demanding",
+  "reason.metaCore": "High-elo meta (Master+)",
   "champions.title": "Champions",
   "champions.search": "Search champion…",
   "champions.count": "{n} champions",

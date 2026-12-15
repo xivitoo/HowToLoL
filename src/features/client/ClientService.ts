@@ -2,7 +2,7 @@
 // and the match roster (core LcuWatcher over the Rust connection).
 import type { Db, Role } from '../../core/data/types.ts';
 import { LcuWatcher, type WatcherMessage } from '../../core/lcu/LcuWatcher.ts';
-import type { Draft, GameMode, Lcu, LcuConnection, LcuStatus, RosterEntry } from '../../core/lcu/types.ts';
+import type { ClientRunePage, Draft, GameMode, Lcu, LcuConnection, LcuStatus, RosterEntry } from '../../core/lcu/types.ts';
 import { Store } from '../../shared/lib/Store.ts';
 
 export interface ClientState {
@@ -57,6 +57,9 @@ export class ClientService {
 
   // The player's position in modes without assigned roles comes from the role chosen in Draft.
   setMyRole(role: Role) { this.watcher.setMyRole(role); }
+
+  refreshRunePage(fallback?: ClientRunePage) { return this.watcher.refreshRunePage(fallback); }
+  refreshChampSelect() { return this.watcher.refreshChampSelect(); }
 
   onPhase(fn: PhaseListener) { this.phaseListeners.push(fn); }
   onConnected(fn: () => void) { this.connectListeners.push(fn); }

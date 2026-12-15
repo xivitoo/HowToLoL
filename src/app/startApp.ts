@@ -32,6 +32,9 @@ export async function startApp(): Promise<StartedApp> {
   const { language, leagueDir, alwaysOnTop } = settings.value;
   i18n.setLanguage(language);
   await database.load(language);
+  void database.refreshMetaBuilds().then((updated) => {
+    if (updated && client.phase !== 'InProgress') overlay.reload();
+  });
   void database.autoUpdate().then((updated) => {
     if (updated && client.phase !== 'InProgress') overlay.reload();
   });

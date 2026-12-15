@@ -8,8 +8,12 @@ export const VERDICT_CHIP: Record<Verdict, string> = { match: 'plus', sameKeysto
 export function runeVerdict(rec: RunePage, cur: { selectedPerkIds: number[]; subStyleId: number | null } | null | undefined): Verdict | null {
   if (!cur || !cur.selectedPerkIds || !cur.selectedPerkIds.length) return null;
   if (cur.selectedPerkIds[0] !== rec.selectedPerkIds[0]) return 'differs';
-  const same = rec.selectedPerkIds.slice(0, 6).every((id) => cur.selectedPerkIds.includes(id)) && cur.subStyleId === rec.subStyleId;
-  return same ? 'match' : 'sameKeystone';
+  const sameRunes = rec.selectedPerkIds.slice(0, 6).every((id) => cur.selectedPerkIds.includes(id)) && cur.subStyleId === rec.subStyleId;
+  const sameShards = rec.selectedPerkIds.length < 9 || cur.selectedPerkIds.length < 9
+    || (rec.selectedPerkIds[6] === cur.selectedPerkIds[6]
+      && rec.selectedPerkIds[7] === cur.selectedPerkIds[7]
+      && rec.selectedPerkIds[8] === cur.selectedPerkIds[8]);
+  return sameRunes && sameShards ? 'match' : 'sameKeystone';
 }
 
 export function spellVerdict(rec: number[], cur: (number | null)[] | null | undefined): Verdict | null {

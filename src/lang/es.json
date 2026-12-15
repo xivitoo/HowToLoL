@@ -138,6 +138,7 @@
   "reason.riskyBlind": "Muchos counters conocidos — selección arriesgada a ciegas",
   "reason.safeBlind": "Campeón seguro y versátil",
   "reason.hardMechanics": "Exigente mecánicamente",
+  "reason.metaCore": "Meta de alto elo (Maestro+)",
   "champions.title": "Campeones",
   "champions.search": "Buscar campeón…",
   "champions.count": "{n} campeones",

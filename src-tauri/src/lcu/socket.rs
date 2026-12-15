@@ -11,10 +11,11 @@ use crate::error::{Error, Result};
 use crate::lcu::credentials::Credentials;
 use crate::lcu::http::basic_auth;
 
-const SUBSCRIPTIONS: [&str; 3] = [
+const SUBSCRIPTIONS: [&str; 4] = [
     "OnJsonApiEvent_lol-champ-select_v1_session",
     "OnJsonApiEvent_lol-gameflow_v1_gameflow-phase",
     "OnJsonApiEvent_lol-perks_v1_currentpage",
+    "OnJsonApiEvent_lol-perks_v1_pages",
 ];
 
 fn connector() -> Result<Connector> {

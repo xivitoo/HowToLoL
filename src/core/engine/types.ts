@@ -1,5 +1,5 @@
 // Results of the recommendation engine. Every text is a translation key (shared/json TextKey).
-import type { Role } from '../data/types.ts';
+import type { MetaBuilds, Role } from '../data/types.ts';
 import type { TextKey } from '../shared/json.ts';
 
 export type BuildClass = 'marksman' | 'mage-burst' | 'mage-battle' | 'mage-artillery' | 'assassin-ad' | 'bruiser'
@@ -98,6 +98,7 @@ export interface Build extends Loadout {
   full: number[];
   order: number[];
   next?: NextPurchase | null;
+  metaUsed?: boolean;
 }
 
 // What the engine learns from: a match the app recorded or a game from the client's history.
@@ -127,4 +128,5 @@ export interface BuildRequest {
   hiddenBoots?: { id: number | null; finished: boolean } | null;
   gold?: number | null;
   history?: LearningEntry[] | null;
+  metaBuilds?: MetaBuilds | null;
 }

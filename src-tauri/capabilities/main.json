@@ -17,7 +17,9 @@
       "identifier": "http:default",
       "allow": [
         { "url": "https://ddragon.leagueoflegends.com/*" },
-        { "url": "https://cdn.merakianalytics.com/riot/lol/resources/latest/*" }
+        { "url": "https://cdn.merakianalytics.com/riot/lol/resources/latest/*" },
+        { "url": "https://github.com/xivitoo/howtolol/releases/download/*" },
+        { "url": "https://objects.githubusercontent.com/*" }
       ]
     },
     {

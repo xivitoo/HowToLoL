@@ -11,8 +11,8 @@ export function TooltipHost() {
     const tip = ref.current;
     if (!tip || !content) return;
     setPos({
-      left: Math.min(x + 16, window.innerWidth - tip.offsetWidth - 10),
-      top: Math.min(y + 16, window.innerHeight - tip.offsetHeight - 10),
+      left: Math.max(10, Math.min(x + 16, window.innerWidth - tip.offsetWidth - 10)),
+      top: Math.max(10, Math.min(y + 16, window.innerHeight - tip.offsetHeight - 10)),
     });
   }, [content, x, y]);
   return <div id="tooltip" className="tooltip" ref={ref} hidden={!content} style={{ left: pos.left, top: pos.top }}>{content}</div>;

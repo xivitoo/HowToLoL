@@ -115,6 +115,64 @@ export interface SummonerSpell {
   icon: string;
 }
 
+export interface MetaItemStat {
+  id: number;
+  games: number;
+  wins: number;
+  pickRate: number;
+  winRate: number;
+}
+
+export interface MetaBootStat {
+  id: number;
+  games: number;
+  wins: number;
+  pickRate: number;
+  winRate: number;
+}
+
+export interface MetaStarterStat {
+  ids: number[];
+  games: number;
+  wins: number;
+  pickRate: number;
+  winRate: number;
+}
+
+export interface MetaRuneStat {
+  primaryStyleId: number;
+  subStyleId: number;
+  selectedPerkIds: number[];
+  games: number;
+  wins: number;
+  winRate: number;
+}
+
+export interface MetaSpellStat {
+  ids: number[];
+  games: number;
+  wins: number;
+  winRate: number;
+}
+
+export interface MetaRoleBuild {
+  games: number;
+  wins: number;
+  winRate: number;
+  coreItems: MetaItemStat[];
+  boots: MetaBootStat[];
+  starters: MetaStarterStat[];
+  runes: MetaRuneStat[];
+  spells: MetaSpellStat[];
+}
+
+export interface MetaBuilds {
+  patch: string;
+  generatedAt: string;
+  sampleGames: number;
+  champions: Record<string, Partial<Record<Role, MetaRoleBuild>>>;
+}
+
 // The language-independent database files as stored on disk.
 export interface RawDatabase {
   meta: DbMeta | null;
@@ -122,6 +180,7 @@ export interface RawDatabase {
   items: Item[];
   runes: RuneData;
   summoners: SummonerSpell[];
+  metaBuilds?: MetaBuilds | null;
 }
 
 // The loaded database with lookup tables (data/store).
@@ -129,6 +188,7 @@ export interface Db extends RawDatabase {
   byId: Record<string, Champion>;
   byKey: Record<number, Champion>;
   itemById: Record<number, Item>;
+  metaBuilds?: MetaBuilds | null;
 }
 
 // Translated texts of one language (texts/<lang>.json).

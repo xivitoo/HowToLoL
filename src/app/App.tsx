@@ -17,7 +17,7 @@ class ViewBoundary extends Component<{ children: ReactNode }, { error: Error | n
   override render() {
     if (this.state.error) {
       return (
-        <main className="view" style={{ padding: 24 }}>
+        <main className="view">
           <div className="card">
             <h2>Error en la interfaz</h2>
             <p className="muted">{this.state.error.message}</p>

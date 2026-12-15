@@ -166,4 +166,31 @@ export const commitDatabase = async () => {
   return commands.dataReplaceDir(BUILD_DIR, USER_DATA_DIR);
 };
 
+export const META_BUILDS_FILE = 'meta-builds.json';
+export const META_BUILDS_URL = 'https://github.com/xivitoo/howtolol/releases/download/meta-latest/meta-builds.json';
+
+export async function fetchText(url: string): Promise<string> {
+  const res = isTauri() ? await tauriFetch(url) : await window.fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  return res.text();
+}
+
+export async function readUserMetaBuilds(): Promise<string | null> {
+  if (!isTauri()) return idbGet(`${USER_DATA_DIR}/${META_BUILDS_FILE}`).catch(() => null);
+  return commands.dataReadText(`${USER_DATA_DIR}/${META_BUILDS_FILE}`).catch(() => null);
+}
+
+export async function readBundledMetaBuilds(): Promise<string | null> {
+  if (!isTauri()) return null;
+  return commands.bundledReadText(META_BUILDS_FILE).catch(() => null);
+}
+
+export async function writeUserMetaBuilds(text: string): Promise<void> {
+  if (!isTauri()) {
+    await idbPut(`${USER_DATA_DIR}/${META_BUILDS_FILE}`, text);
+    return;
+  }
+  await commands.dataWriteText(`${USER_DATA_DIR}/${META_BUILDS_FILE}`, text);
+}
+
 export { getJson as fetchJson };

@@ -1,6 +1,8 @@
-// Rune page, summoner spells and skill order for a champion class and the enemy threats.
-import type { Champion, Db } from '../../data/types.ts';
-import type { BuildClass, Loadout, Threats } from '../types.ts';
+// Rune page, summoner spells and skill order for a champion class and the enemy threats,
+// blended with high-elo meta statistics when available.
+import type { Champion, Db, MetaRoleBuild, MetaRuneStat, MetaSpellStat } from '../../data/types.ts';
+import { ALGO_WEIGHT, bayesianWinRate, getMetaRoleBuild, META_MIN_GAMES, META_WEIGHT } from '../builds/itemScoring.ts';
+import type { BuildClass, Loadout, RecommendedRunes, RunePage, Threats } from '../types.ts';
 import { tune } from './presets.ts';
 import { resolveRunes } from './runePages.ts';
 import { pickSpells, skillOrder } from './skills.ts';
@@ -11,16 +13,144 @@ export interface LoadoutRequest {
   role: string | null;
   laner: Champion | null;
   threats: Threats;
+  metaRole?: MetaRoleBuild | null;
 }
 
-export function recommendLoadout(db: Db, { champ, cls, role, laner, threats }: LoadoutRequest): Loadout {
-  const { p, reasons } = tune(cls, role, laner, threats, champ);
-  const runes = db.runes.trees.length ? resolveRunes(db, p) : null;
-  const spells = pickSpells(cls, role, laner, threats);
-  const byKey = Object.fromEntries(db.summoners.map((s) => [s.key, s]));
+const FLASH_ID = 4;
+const TENACITY_SHARD = 5013;
+
+function isValidRunePage(db: Db, page: RunePage): boolean {
+  if (page.selectedPerkIds.length !== 9 || page.primaryStyleId === page.subStyleId) return false;
+  const primary = db.runes.trees.find((t) => t.id === page.primaryStyleId);
+  const sub = db.runes.trees.find((t) => t.id === page.subStyleId);
+  if (!primary || !sub || primary.slots.length < 4) return false;
+  const primaryIds = page.selectedPerkIds.slice(0, 4);
+  for (let row = 0; row < 4; row++) {
+    if (!primary.slots[row]?.some((r) => r.id === primaryIds[row])) return false;
+  }
+  const subIds = page.selectedPerkIds.slice(4, 6);
+  const matchedRows = new Set<number>();
+  for (const id of subIds) {
+    const rowIdx = sub.slots.findIndex((row, idx) => idx > 0 && !matchedRows.has(idx) && row.some((r) => r.id === id));
+    if (rowIdx <= 0) return false;
+    matchedRows.add(rowIdx);
+  }
+  if (new Set(page.selectedPerkIds.slice(0, 6)).size !== 6) return false;
+  const shardSet = new Set(db.runes.shards.map((s) => s.id));
+  return page.selectedPerkIds.slice(6).every((id) => shardSet.has(id));
+}
+
+function metaRuneScore(r: MetaRuneStat, roleGames: number, roleWinRate: number): number {
+  const bayes = bayesianWinRate(r.wins, r.games, roleWinRate || 0.5, 8);
+  const share = Math.min(1, r.games / Math.max(1, roleGames * 0.35));
+  return 0.55 + 0.38 * share + Math.max(-0.15, Math.min(0.25, (bayes - (roleWinRate || 0.5)) * 2));
+}
+
+function blendRunes(
+  db: Db,
+  algoRunes: RunePage | null,
+  algoReasons: string[],
+  threats: Threats,
+  metaRole: MetaRoleBuild | null,
+): RecommendedRunes | null {
+  if (!algoRunes) return null;
+  if (!metaRole || metaRole.games < META_MIN_GAMES || !metaRole.runes.length) {
+    return { ...algoRunes, reasons: algoReasons };
+  }
+  const valid = metaRole.runes
+    .filter((r) => r.games >= 3 && isValidRunePage(db, r))
+    .map((r) => {
+      const sameKeystone = r.selectedPerkIds[0] === algoRunes.selectedPerkIds[0];
+      const sameTrees = r.primaryStyleId === algoRunes.primaryStyleId && r.subStyleId === algoRunes.subStyleId;
+      const algoAffinity = sameKeystone && sameTrees ? 0.95 : (sameKeystone ? 0.85 : (r.primaryStyleId === algoRunes.primaryStyleId ? 0.55 : 0.3));
+      const mScore = metaRuneScore(r, metaRole.games, metaRole.winRate);
+      return { r, score: ALGO_WEIGHT * algoAffinity + META_WEIGHT * mScore };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  if (!valid.length) return { ...algoRunes, reasons: algoReasons };
+
+  const algoMatch = metaRole.runes.find((r) =>
+    r.primaryStyleId === algoRunes.primaryStyleId && r.selectedPerkIds[0] === algoRunes.selectedPerkIds[0],
+  );
+  const algoMetaScore = algoMatch ? metaRuneScore(algoMatch, metaRole.games, metaRole.winRate) : 0.3;
+  const algoTotal = ALGO_WEIGHT * 1.0 + META_WEIGHT * algoMetaScore;
+  if (valid[0].score < algoTotal && valid[0].r.games / metaRole.games < 0.12) {
+    return { ...algoRunes, reasons: algoReasons };
+  }
+
+  const best = valid[0].r;
+  const perks = [...best.selectedPerkIds];
+  const reasons = [...algoReasons];
+  if (!reasons.includes('reason.metaCore')) reasons.unshift('reason.metaCore');
+
+  // Preserve anti-CC tenacity shard adaptation under heavy enemy crowd control.
+  if (threats.cc >= 1.8 && db.runes.shards.some((s) => s.id === TENACITY_SHARD)) {
+    perks[8] = TENACITY_SHARD;
+    if (!reasons.includes('loadout.tenacity')) reasons.push('loadout.tenacity');
+  }
+
   return {
-    runes: runes && { ...runes, reasons },
-    spells: { ids: spells.spells.map((k) => (byKey[k] ? byKey[k].id : null)).filter((id): id is number => id !== null), reason: spells.reason },
+    primaryStyleId: best.primaryStyleId,
+    subStyleId: best.subStyleId,
+    selectedPerkIds: perks,
+    reasons,
+  };
+}
+
+function blendSpells(
+  db: Db,
+  role: string | null,
+  algoIds: number[],
+  algoReason: string,
+  metaRole: MetaRoleBuild | null,
+): { ids: number[]; reason: string } {
+  if (!metaRole || metaRole.games < META_MIN_GAMES || !metaRole.spells.length || algoIds.length < 2) {
+    return { ids: algoIds, reason: algoReason };
+  }
+  const byId = Object.fromEntries(db.summoners.map((s) => [s.id, s]));
+  const smiteId = db.summoners.find((s) => s.key === 'SummonerSmite')?.id ?? null;
+  const algoPairKey = [...algoIds].sort((a, b) => a - b).join(',');
+
+  const valid = metaRole.spells.filter((s: MetaSpellStat) => {
+    if (s.games < 3 || s.ids.length !== 2 || s.ids[0] === s.ids[1]) return false;
+    if (!s.ids.every((id) => !!byId[id])) return false;
+    if (role === 'JUNGLE' && smiteId !== null && !s.ids.includes(smiteId)) return false;
+    return true;
+  });
+  if (!valid.length) return { ids: algoIds, reason: algoReason };
+
+  const scored = valid.map((s) => {
+    const pairKey = [...s.ids].sort((a, b) => a - b).join(',');
+    const matchesAlgo = pairKey === algoPairKey;
+    const bayes = bayesianWinRate(s.wins, s.games, metaRole.winRate || 0.5, 8);
+    const share = Math.min(1, s.games / Math.max(1, metaRole.games * 0.5));
+    const mScore = 0.45 + 0.4 * share + Math.max(-0.1, Math.min(0.2, (bayes - (metaRole.winRate || 0.5)) * 2));
+    const aScore = matchesAlgo ? 1.0 : 0.3;
+    return { s, matchesAlgo, score: ALGO_WEIGHT * aScore + META_WEIGHT * mScore };
+  }).sort((a, b) => b.score - a.score);
+
+  const chosen = scored[0];
+  const ordered = chosen.s.ids.includes(FLASH_ID)
+    ? [FLASH_ID, ...chosen.s.ids.filter((id) => id !== FLASH_ID)]
+    : [...chosen.s.ids];
+  return {
+    ids: ordered,
+    reason: chosen.matchesAlgo ? algoReason : 'reason.metaCore',
+  };
+}
+
+export function recommendLoadout(db: Db, { champ, cls, role, laner, threats, metaRole }: LoadoutRequest): Loadout {
+  const effectiveMeta = metaRole !== undefined ? metaRole : getMetaRoleBuild(db, champ.id, role);
+  const { p, reasons } = tune(cls, role, laner, threats, champ);
+  const algoRunes = db.runes.trees.length ? resolveRunes(db, p) : null;
+  const algoSpells = pickSpells(cls, role, laner, threats);
+  const byKey = Object.fromEntries(db.summoners.map((s) => [s.key, s]));
+  const algoSpellIds = algoSpells.spells.map((k) => (byKey[k] ? byKey[k].id : null)).filter((id): id is number => id !== null);
+
+  return {
+    runes: blendRunes(db, algoRunes, reasons, threats, effectiveMeta),
+    spells: blendSpells(db, role, algoSpellIds, algoSpells.reason, effectiveMeta),
     skills: skillOrder(champ, cls, role),
   };
 }

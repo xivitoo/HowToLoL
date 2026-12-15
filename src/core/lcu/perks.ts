@@ -20,15 +20,22 @@ export async function exportRunePage(lcu: Lcu, runes: RunePage, name: string, { 
     selectedPerkIds: runes.selectedPerkIds,
     current: true,
   };
+  const ensureCurrent = async (created: RawJson) => {
+    if (created && typeof created === 'object' && typeof created.id === 'number' && !created.current) {
+      try { await lcu.request('PUT', '/lol-perks/v1/currentpage', created.id); } catch { /* ignore */ }
+    }
+  };
   try {
-    await lcu.request('POST', '/lol-perks/v1/pages', body);
+    const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
+    await ensureCurrent(created);
     return { status: 'ok' };
   } catch (err) {
     if (!overwriteCurrent) return { status: 'noSlot' };
     const current = pages.find((p) => p.current && p.isEditable) || pages.find((p) => p.isEditable && p.isDeletable);
     if (!current) throw err;
     await lcu.request('DELETE', `/lol-perks/v1/pages/${current.id}`);
-    await lcu.request('POST', '/lol-perks/v1/pages', body);
+    const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
+    await ensureCurrent(created);
     return { status: 'ok' };
   }
 }

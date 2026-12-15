@@ -20,11 +20,22 @@ export class ExportService {
     return exportItemSet(this.client.lcu, build, champ.key, title, blockNames);
   }
 
-  runePage(runes: RunePage, name: string, overwriteCurrent = false): Promise<ExportResult> {
-    return exportRunePage(this.client.lcu, runes, name, { overwriteCurrent });
+  async runePage(runes: RunePage, name: string, overwriteCurrent = false): Promise<ExportResult> {
+    const res = await exportRunePage(this.client.lcu, runes, name, { overwriteCurrent });
+    if (res.status === 'ok') {
+      await this.client.refreshRunePage({
+        name: `HowToLoL: ${name}`.slice(0, 25),
+        primaryStyleId: runes.primaryStyleId,
+        subStyleId: runes.subStyleId,
+        selectedPerkIds: [...runes.selectedPerkIds],
+      });
+    }
+    return res;
   }
 
-  spells(ids: number[]): Promise<ExportResult> {
-    return exportSummonerSpells(this.client.lcu, ids, { flashOnD: this.settings.value.flashOnD });
+  async spells(ids: number[]): Promise<ExportResult> {
+    const res = await exportSummonerSpells(this.client.lcu, ids, { flashOnD: this.settings.value.flashOnD });
+    if (res.status === 'ok') await this.client.refreshChampSelect();
+    return res;
   }
 }

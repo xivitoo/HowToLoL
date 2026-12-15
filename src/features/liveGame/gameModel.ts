@@ -31,25 +31,15 @@ export const isPlaying = (game: { me: unknown } | null | undefined): game is Pla
 
 export const playerKey = (p: Pick<LivePlayer, 'name' | 'championId'>) => p.name || p.championId;
 
-export const bought = (data: GameData, ids: number[]) =>
-  (ids || []).filter((id) => {
-    const it = data.item(id);
-    return !!it && !['consumable', 'trinket'].includes(it.category);
-  });
+export const bought = (data: GameData, ids: number[]) => ids.filter((id) => { const it = data.item(id); return !!it && !['consumable', 'trinket'].includes(it.category); });
 
-export const needsStarters = (data: GameData, game: PlayingGame) =>
-  !(game.me.items || []).some((id) => {
-    const it = data.item(id);
-    return !!it && it.category !== 'trinket';
-  });
-
-export const startersCost = (data: GameData, build: Build) =>
-  (build.starters || []).reduce((sum, s) => sum + (data.item(s.id)?.gold.total || 0) * s.count, 0);
+export const needsStarters = (data: GameData, game: PlayingGame) => !game.me.items.some((id) => { const it = data.item(id); return !!it && it.category !== 'trinket'; });
+export const startersCost = (data: GameData, build: Build) => build.starters.reduce((sum, s) => sum + (data.item(s.id)?.gold.total || 0) * s.count, 0);
 
 export function myRole(data: GameData, game: PlayingGame): Role {
   if (game.me.position) return game.me.position;
   const c = data.champ(game.me.championId);
-  return c?.positions?.[0] || 'MIDDLE';
+  return c ? c.positions[0] : 'MIDDLE';
 }
 
 export function laneOpponent(data: GameData, game: PlayingGame, role: Role, oppOverride: string | null = null): LivePlayer | null {
@@ -59,7 +49,7 @@ export function laneOpponent(data: GameData, game: PlayingGame, role: Role, oppO
   }
   const byPos = game.enemies.find((e) => e.position === role);
   if (byPos) return byPos;
-  return game.enemies.find((e) => data.champ(e.championId)?.positions?.includes(role)) || null;
+  return game.enemies.find((e) => data.champ(e.championId)?.positions.includes(role)) || null;
 }
 
 function hiddenFinished(data: GameData, game: PlayingGame, build: Build): number | undefined {
@@ -91,14 +81,8 @@ function collectRecipeIds(data: GameData, itemId: number, out = new Set<number>(
   return out;
 }
 
-// Computes the remaining gold cost, component ownership and immediate affordable sub-component for a target item.
-function resolveNextStep(
-  data: GameData,
-  targetId: number,
-  ownedIds: number[],
-  gold: number,
-  existingReasons?: Build['next'] extends infer T ? (T extends { reasons?: infer R } ? R : never) : never,
-) {
+// Computes the remaining gold cost and immediate affordable sub-component for a target item.
+function resolveNextStep(data: GameData, targetId: number, ownedIds: number[], gold: number, existingReasons?: Build['next'] extends infer T ? T extends { reasons?: infer R } ? R : never : never) {
   const target = itemInfo(data, targetId);
   if (!target) return null;
   const bag = [...ownedIds];
@@ -121,17 +105,6 @@ function resolveNextStep(
   };
 
   collectMissing(targetId);
-
-  const partBag = [...ownedIds];
-  const parts = (target.from || []).map((partId) => {
-    const idx = partBag.indexOf(partId);
-    if (idx !== -1) {
-      partBag.splice(idx, 1);
-      return { id: partId, owned: true };
-    }
-    return { id: partId, owned: false };
-  });
-
   const remainingCost = Math.max(0, target.gold.total - discount);
   const affordableParts = missingParts
     .filter((p) => p.gold.total <= gold)
@@ -141,7 +114,6 @@ function resolveNextStep(
   return {
     id: targetId,
     cost: remainingCost,
-    parts,
     buy: bestPart ? { id: bestPart.id, cost: bestPart.gold.total } : undefined,
     reasons: existingReasons || [{ key: 'live.adaptedToPurchases' }],
   };

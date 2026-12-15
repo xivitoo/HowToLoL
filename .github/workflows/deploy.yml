@@ -1,18 +1,68 @@
-name: Deploy Windows EXE
+name: Build, Meta & Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+  schedule:
+    - cron: '0 5 * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Modo de ejecución'
+        required: false
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - update-meta
+          - all
 
 permissions:
   contents: write
 
 jobs:
-  build-and-release:
-    name: Test, Build & Release EXE
-    runs-on: windows-latest
+  bump-version:
+    name: Bump Version
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bump version
+        id: version
+        run: |
+          NEXT=$(node scripts/bump-version.mjs)
+          echo "next=$NEXT" >> "$GITHUB_OUTPUT"
+          echo "tag=v$NEXT" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and tag new version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          if [ -f package-lock.json ]; then git add package-lock.json; fi
+          if [ -f src-tauri/Cargo.toml ]; then git add src-tauri/Cargo.toml; fi
+          git commit -m "chore: release ${{ steps.version.outputs.tag }} [skip ci]"
+          git tag "${{ steps.version.outputs.tag }}"
+          git push origin main --tags
+
+  update-meta:
+    name: Update High-Elo Meta
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'update-meta' || inputs.mode == 'all'))
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,10 +71,51 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
+
+      - name: Collect Challenger/Grandmaster/Master meta builds
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+        run: node --experimental-strip-types scripts/fetch-meta.ts
+
+      - name: Publish meta-builds.json to meta-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view meta-latest >/dev/null 2>&1; then
+            gh release upload meta-latest resources/data/meta-builds.json --clobber
+          else
+            gh release create meta-latest resources/data/meta-builds.json \
+              --title "High-Elo Meta Builds (Latest)" \
+              --notes "Daily high-elo (Challenger, Grandmaster, Master) patch statistics for HowToLoL."
+          fi
+
+  build-and-release:
+    name: Test, Build & Release EXE
+    needs: [bump-version, update-meta]
+    if: |
+      !cancelled() &&
+      (needs.bump-version.result == 'success' || needs.bump-version.result == 'skipped') &&
+      (needs.update-meta.result == 'success' || needs.update-meta.result == 'skipped') &&
+      (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.mode != 'update-meta')
+      )
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.bump-version.outputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Install dependencies
-        run: npm ci
+        shell: pwsh
+        run: if (Test-Path package-lock.json) { npm ci } else { npm install }
 
       - name: Fetch champion and item database
         run: npm run fetch-data
@@ -35,6 +126,16 @@ jobs:
       - name: Run typecheck
         run: npm run typecheck
 
+      - name: Download latest meta-builds.json (optional)
+        shell: pwsh
+        run: |
+          try {
+            Invoke-WebRequest -Uri "https://github.com/xivitoo/howtolol/releases/download/meta-latest/meta-builds.json" -OutFile "resources/data/meta-builds.json" -TimeoutSec 20
+            Write-Output "Downloaded meta-builds.json"
+          } catch {
+            Write-Output "No meta-builds.json release available yet; continuing without bundled meta-builds."
+          }
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
@@ -43,11 +144,20 @@ jobs:
         with:
           workspaces: './src-tauri -> target'
 
+      - name: Sanitize Tauri signing key
+        shell: pwsh
+        env:
+          RAW_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          $clean = ($env:RAW_KEY -replace '[\r\n\s]', '')
+          Write-Output "::add-mask::$clean"
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "TAURI_SIGNING_PRIVATE_KEY=$clean`n")
+
       - name: Build and publish Tauri release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ env.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
           tagName: v__VERSION__

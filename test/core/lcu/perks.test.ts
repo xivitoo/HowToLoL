@@ -29,6 +29,24 @@ test('a new rune page never replaces an earlier one, the app\'s own included', a
   assert.deepStrictEqual(calls.map((c) => c[0]), ['GET', 'POST']);
 });
 
+test('selects the created rune page when POST returns current: false', async () => {
+  const calls: [string, string, unknown?][] = [];
+  const lcu: Lcu = {
+    async get(endpoint) { calls.push(['GET', endpoint]); return []; },
+    async request(method, endpoint, body) {
+      calls.push([method, endpoint, body]);
+      if (method === 'POST') return { id: 42, current: false };
+      return null;
+    },
+  };
+  assert.deepStrictEqual(await exportRunePage(lcu, runes, 'Ahri'), { status: 'ok' });
+  assert.deepStrictEqual(calls, [
+    ['GET', '/lol-perks/v1/pages'],
+    ['POST', '/lol-perks/v1/pages', { name: 'HowToLoL: Ahri', ...runes, current: true }],
+    ['PUT', '/lol-perks/v1/currentpage', 42],
+  ]);
+});
+
 test('without a free page the player is asked before the current page is overwritten', async () => {
   const pages = [{ id: 3, name: 'Mine', isEditable: true, current: true }];
   assert.deepStrictEqual(await exportRunePage(fakeLcu({ '/lol-perks/v1/pages': pages }, true).lcu, runes, 'Ahri'), { status: 'noSlot' });

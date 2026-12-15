@@ -1,6 +1,6 @@
 // Locates and loads the active database: the downloaded copy in the app data folder when
 // present, otherwise the snapshot bundled with the installer (resources/data).
-import type { Db, DbMeta, RawDatabase } from './types.ts';
+import type { Db, DbMeta, MetaBuilds, RawDatabase } from './types.ts';
 
 // Bump when the database layout changes; older databases are then ignored (re-download needed).
 export const SCHEMA = 5;
@@ -11,6 +11,20 @@ export type DataReader = (file: string) => Promise<string | null>;
 const parse = <T>(text: string | null, fallback: T): T => {
   try { return text === null ? fallback : JSON.parse(text); } catch { return fallback; }
 };
+
+export function parseMetaBuilds(text: string | null): MetaBuilds | null {
+  const data = parse<unknown>(text, null);
+  if (!data || typeof data !== 'object') return null;
+  const obj = data as Partial<MetaBuilds>;
+  if (typeof obj.patch !== 'string' || typeof obj.generatedAt !== 'string' || !obj.champions || typeof obj.champions !== 'object') {
+    return null;
+  }
+  return obj as MetaBuilds;
+}
+
+export async function readMetaBuilds(read: DataReader): Promise<MetaBuilds | null> {
+  return parseMetaBuilds(await read('meta-builds.json').catch((): null => null));
+}
 
 export async function readMeta(read: DataReader): Promise<DbMeta | null> {
   return parse<DbMeta | null>(await read('meta.json').catch((): null => null), null);
@@ -37,7 +51,7 @@ export function chooseDatabase(user: DbMeta | null, bundled: DbMeta | null): 'us
 }
 
 export function indexDatabase(raw: RawDatabase): Db {
-  const db: Db = { ...raw, byId: {}, byKey: {}, itemById: {} };
+  const db: Db = { ...raw, metaBuilds: raw.metaBuilds ?? null, byId: {}, byKey: {}, itemById: {} };
   for (const c of db.champions) { db.byId[c.id] = c; db.byKey[c.key] = c; }
   for (const i of db.items) db.itemById[i.id] = i;
   return db;
@@ -45,14 +59,15 @@ export function indexDatabase(raw: RawDatabase): Db {
 
 export async function readRawDatabase(read: DataReader): Promise<RawDatabase> {
   const file = async <T>(name: string, fallback: T) => parse<T>(await read(name).catch((): null => null), fallback);
-  const [meta, champions, items, runes, summoners] = await Promise.all([
+  const [meta, champions, items, runes, summoners, metaBuilds] = await Promise.all([
     readMeta(read),
     file('champions.json', []),
     file('items.json', []),
     file('runes.json', { trees: [], shards: [] }),
     file('summoners.json', []),
+    readMetaBuilds(read),
   ]);
-  return { meta, champions, items, runes, summoners };
+  return { meta, champions, items, runes, summoners, metaBuilds };
 }
 
 export async function loadDatabase(read: DataReader): Promise<Db> {
