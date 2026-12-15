@@ -8,6 +8,8 @@ import { playerKey } from '../../liveGame/gameModel.ts';
 const LUCIDITY_BOOTS_IDS = new Set([3158, 3171]);
 export const COSMIC_INSIGHT_ID = 8347;
 
+const enemyKey = (enemy: LivePlayer): string => playerKey(enemy) || 'unknown';
+
 export function hasLucidityBoots(items: number[]): boolean {
   return items.some((id) => LUCIDITY_BOOTS_IDS.has(id));
 }
@@ -74,13 +76,13 @@ export function useEnemySpellTimers(game: PlayingGame) {
   const now = currentGameTime();
 
   const remainingFor = (enemy: LivePlayer, slot: number): number => {
-    const key = `${playerKey(enemy)}:${slot}`;
+    const key = `${enemyKey(enemy)}:${slot}`;
     const end = expiresAt[key];
     return end && end > now ? end - now : 0;
   };
 
   const toggleSpell = (enemy: LivePlayer, slot: number, cooldownSeconds: number) => {
-    const key = `${playerKey(enemy)}:${slot}`;
+    const key = `${enemyKey(enemy)}:${slot}`;
     const liveNow = currentGameTime();
     setExpiresAt((prev) => {
       const current = prev[key];
@@ -93,10 +95,10 @@ export function useEnemySpellTimers(game: PlayingGame) {
     });
   };
 
-  const hasCosmic = (enemy: LivePlayer): boolean => !!cosmicByEnemy[playerKey(enemy)];
+  const hasCosmic = (enemy: LivePlayer): boolean => !!cosmicByEnemy[enemyKey(enemy)];
 
   const toggleCosmic = (enemy: LivePlayer) => {
-    const key = playerKey(enemy);
+    const key = enemyKey(enemy);
     setCosmicByEnemy((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
