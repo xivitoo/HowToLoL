@@ -170,7 +170,9 @@ export const META_BUILDS_FILE = 'meta-builds.json';
 export const META_BUILDS_URL = 'https://github.com/xivitoo/howtolol/releases/download/meta-latest/meta-builds.json';
 
 export async function fetchText(url: string): Promise<string> {
-  const res = isTauri() ? await tauriFetch(url) : await window.fetch(url);
+  const res = isTauri()
+    ? await tauriFetch(url, { cache: 'no-store' })
+    : await window.fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.text();
 }

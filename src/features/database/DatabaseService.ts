@@ -116,6 +116,7 @@ export class DatabaseService {
           await writeUserMetaBuilds(preservedMeta).catch(() => undefined);
         }
         await this.load(this.currentLang);
+        void this.refreshMetaBuilds();
         return meta;
       } finally {
         this.updating = null;

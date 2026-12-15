@@ -68,7 +68,7 @@ function scoreItems(
     const metaEntry = metaById.get(item.id);
     const metaVal = metaRole ? (metaEntry ? metaItemValue(metaEntry.stat, metaRole.winRate) : 0) : null;
     const own = blendMetaScore(algoOwn, metaVal) + (lesson ? lesson.bonus : 0);
-    const isMetaCore = Boolean(metaEntry && (metaEntry.stat.pickRate >= 0.05 || metaEntry.order < 6));
+    const isMetaCore = Boolean(metaEntry && metaEntry.stat.pickRate >= 0.12 && metaEntry.order < 5);
     return {
       item,
       base: own,

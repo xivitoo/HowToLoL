@@ -19,7 +19,8 @@
         { "url": "https://ddragon.leagueoflegends.com/*" },
         { "url": "https://cdn.merakianalytics.com/riot/lol/resources/latest/*" },
         { "url": "https://github.com/xivitoo/howtolol/releases/download/*" },
-        { "url": "https://objects.githubusercontent.com/*" }
+        { "url": "https://objects.githubusercontent.com/*" },
+        { "url": "https://release-assets.githubusercontent.com/*" }
       ]
     },
     {

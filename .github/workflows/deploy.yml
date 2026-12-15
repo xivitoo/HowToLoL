@@ -72,6 +72,13 @@ jobs:
         with:
           node-version: 22
 
+      - name: Download previous meta-builds.json for same-patch accumulation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p resources/data
+          gh release download meta-latest -p meta-builds.json -D resources/data --clobber || rm -f resources/data/meta-builds.json
+
       - name: Collect Challenger/Grandmaster/Master meta builds
         env:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
@@ -81,6 +88,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          GAMES=$(node -e "const d=require('./resources/data/meta-builds.json'); console.log(d.sampleGames||0)")
+          if [ "$GAMES" -lt 50 ]; then
+            echo "Skipping upload: only $GAMES valid games collected (likely patch maintenance)."
+            exit 0
+          fi
           if gh release view meta-latest >/dev/null 2>&1; then
             gh release upload meta-latest resources/data/meta-builds.json --clobber
           else
@@ -133,6 +145,7 @@ jobs:
             Invoke-WebRequest -Uri "https://github.com/xivitoo/howtolol/releases/download/meta-latest/meta-builds.json" -OutFile "resources/data/meta-builds.json" -TimeoutSec 20
             Write-Output "Downloaded meta-builds.json"
           } catch {
+            Remove-Item -ErrorAction SilentlyContinue "resources/data/meta-builds.json"
             Write-Output "No meta-builds.json release available yet; continuing without bundled meta-builds."
           }
 

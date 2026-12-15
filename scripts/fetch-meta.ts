@@ -1,6 +1,6 @@
 // Fetches high-elo match statistics (Challenger, Grandmaster, Master across Solo/Duo and Flex)
 // from the official Riot Games API for EUW1 & KR and aggregates Bayesian-ranked builds into
-// minified resources/data/meta-builds.json.
+// minified resources/data/meta-builds.json using a rolling window so old matches phase out.
 // Runs on Node 22: `node --experimental-strip-types scripts/fetch-meta.ts`
 // Requires `RIOT_API_KEY` in environment (never bundled into client or desktop artifacts).
 import fs from 'node:fs';
@@ -33,8 +33,12 @@ const QUEUES = [
 ] as const;
 
 const MIN_DURATION_SEC = 900;
-const MAX_PUUIDS_TOTAL = Number(process.env.META_MAX_PUUIDS || 80);
-const MAX_MATCHES_TOTAL = Number(process.env.META_MAX_MATCHES || 420);
+const MAX_PUUIDS_TOTAL = Number(process.env.META_MAX_PUUIDS || 1000);
+const MAX_MATCHES_TOTAL = Number(process.env.META_MAX_MATCHES || 5000);
+const MAX_RUNTIME_MS = Number(process.env.META_MAX_MINUTES || 120) * 60 * 1000;
+const MAX_WINDOW_GAMES = Number(process.env.META_MAX_WINDOW_GAMES || 10_000);
+const MAX_TRACKED_MATCH_IDS = 15_000;
+const MIN_EFFECTIVE_GAMES = 0.25;
 
 const ROLE_MAP: Record<string, Role> = {
   TOP: 'TOP',
@@ -47,6 +51,8 @@ const ROLE_MAP: Record<string, Role> = {
 const SUPPORT_STARTER_IDS = new Set([3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877]);
 const WORLD_ATLAS_ID = 3865;
 const EXTRA_STARTER_IDS = new Set([1054, 1055, 1056, 1082, 1083, 1101, 1102, 1103, 3070, 3865]);
+
+export type MetaBuildsWithHistory = MetaBuilds & { recentMatchIds?: string[] };
 
 export interface MetadataCatalog {
   fullVersion: string;
@@ -355,7 +361,7 @@ export class MetaAggregator {
     const info = match.info;
     if (!info) return false;
     if (!info.gameVersion || !info.gameVersion.startsWith(`${this.catalog.patch}.`)) return false;
-    if (info.endOfGameResult !== 'GameComplete') return false;
+    if (info.endOfGameResult && info.endOfGameResult !== 'GameComplete') return false;
     if (!info.gameDuration || info.gameDuration < MIN_DURATION_SEC) return false;
     if (info.queueId !== 420 && info.queueId !== 440) return false;
     const weight = info.queueId === 420 ? 1.0 : 0.65;
@@ -495,7 +501,7 @@ export class MetaAggregator {
         const boots: MetaBootStat[] = [...acc.boots.entries()]
           .map(([id, s]) => {
             const pickRate = s.games / acc.games;
-            const winRate = s.wins / s.games;
+            const winRate = s.wins / acc.games;
             return {
               id,
               games: roundNum(s.games, 2),
@@ -512,7 +518,7 @@ export class MetaAggregator {
         const starters: MetaStarterStat[] = [...acc.starters.values()]
           .map((s) => {
             const pickRate = s.games / acc.games;
-            const winRate = s.wins / s.games;
+            const winRate = s.wins / acc.games;
             return {
               ids: s.ids,
               games: roundNum(s.games, 2),
@@ -529,7 +535,7 @@ export class MetaAggregator {
         const runes: MetaRuneStat[] = [...acc.runes.values()]
           .map((s) => {
             const pickRate = s.games / acc.games;
-            const winRate = s.wins / s.games;
+            const winRate = s.wins / acc.games;
             return {
               primaryStyleId: s.primaryStyleId,
               subStyleId: s.subStyleId,
@@ -547,7 +553,7 @@ export class MetaAggregator {
         const spells: MetaSpellStat[] = [...acc.spells.values()]
           .map((s) => {
             const pickRate = s.games / acc.games;
-            const winRate = s.wins / s.games;
+            const winRate = s.wins / acc.games;
             return {
               ids: s.ids,
               games: roundNum(s.games, 2),
@@ -585,8 +591,249 @@ export class MetaAggregator {
   }
 }
 
+function mergeRoleBuilds(
+  prev: MetaRoleBuild | undefined,
+  next: MetaRoleBuild | undefined,
+  retentionFactor: number,
+): MetaRoleBuild | undefined {
+  if (!prev) return next;
+  if (retentionFactor <= 0) return next;
+  if (!next) {
+    const games = roundNum(prev.games * retentionFactor, 2);
+    if (games < MIN_EFFECTIVE_GAMES) return undefined;
+    const wins = roundNum(prev.wins * retentionFactor, 2);
+    return {
+      games,
+      wins,
+      winRate: roundNum(wins / games, 4),
+      coreItems: prev.coreItems
+        .map((it) => ({ ...it, games: roundNum(it.games * retentionFactor, 2), wins: roundNum(it.wins * retentionFactor, 2) }))
+        .filter((it) => it.games >= MIN_EFFECTIVE_GAMES),
+      boots: prev.boots
+        .map((b) => ({ ...b, games: roundNum(b.games * retentionFactor, 2), wins: roundNum(b.wins * retentionFactor, 2) }))
+        .filter((b) => b.games >= MIN_EFFECTIVE_GAMES),
+      starters: prev.starters
+        .map((st) => ({ ...st, games: roundNum(st.games * retentionFactor, 2), wins: roundNum(st.wins * retentionFactor, 2) }))
+        .filter((st) => st.games >= MIN_EFFECTIVE_GAMES),
+      runes: prev.runes
+        .map((r) => ({ ...r, games: roundNum(r.games * retentionFactor, 2), wins: roundNum(r.wins * retentionFactor, 2) }))
+        .filter((r) => r.games >= MIN_EFFECTIVE_GAMES),
+      spells: prev.spells
+        .map((sp) => ({ ...sp, games: roundNum(sp.games * retentionFactor, 2), wins: roundNum(sp.wins * retentionFactor, 2) }))
+        .filter((sp) => sp.games >= MIN_EFFECTIVE_GAMES),
+    };
+  }
+
+  const prevGames = prev.games * retentionFactor;
+  const prevWins = prev.wins * retentionFactor;
+  const games = roundNum(prevGames + next.games, 2);
+  const wins = roundNum(prevWins + next.wins, 2);
+  if (games < MIN_EFFECTIVE_GAMES) return undefined;
+  const roleWr = games > 0 ? wins / games : 0.5;
+
+  const itemMap = new Map<number, { id: number; games: number; wins: number; orderSum: number; count: number }>();
+  prev.coreItems.forEach((it, idx) => {
+    const g = it.games * retentionFactor;
+    const w = it.wins * retentionFactor;
+    itemMap.set(it.id, { id: it.id, games: g, wins: w, orderSum: idx * g, count: g });
+  });
+  next.coreItems.forEach((it, idx) => {
+    const cur = itemMap.get(it.id) || { id: it.id, games: 0, wins: 0, orderSum: 0, count: 0 };
+    cur.games += it.games;
+    cur.wins += it.wins;
+    cur.orderSum += idx * it.games;
+    cur.count += it.games;
+    itemMap.set(it.id, cur);
+  });
+  const coreItems: MetaItemStat[] = [...itemMap.values()]
+    .filter((s) => s.games >= MIN_EFFECTIVE_GAMES)
+    .map((s) => {
+      const pickRate = games > 0 ? s.games / games : 0;
+      const winRate = s.games > 0 ? s.wins / s.games : 0.5;
+      const avgOrder = s.count > 0 ? s.orderSum / s.count : 6;
+      return {
+        id: s.id,
+        games: roundNum(s.games, 2),
+        wins: roundNum(s.wins, 2),
+        pickRate: roundNum(pickRate, 4),
+        winRate: roundNum(winRate, 4),
+        rank: bayesianRankScore(s.wins, s.games, pickRate, roleWr, Math.max(0, (12 - avgOrder) / 12)),
+      };
+    })
+    .sort((a, b) => b.rank - a.rank)
+    .slice(0, 12)
+    .map(({ rank: _r, ...rest }) => rest);
+
+  const bootMap = new Map<number, { id: number; games: number; wins: number }>();
+  for (const b of prev.boots) {
+    bootMap.set(b.id, { id: b.id, games: b.games * retentionFactor, wins: b.wins * retentionFactor });
+  }
+  for (const b of next.boots) {
+    const cur = bootMap.get(b.id) || { id: b.id, games: 0, wins: 0 };
+    cur.games += b.games;
+    cur.wins += b.wins;
+    bootMap.set(b.id, cur);
+  }
+  const boots: MetaBootStat[] = [...bootMap.values()]
+    .filter((s) => s.games >= MIN_EFFECTIVE_GAMES)
+    .map((s) => {
+      const pickRate = games > 0 ? s.games / games : 0;
+      const winRate = s.games > 0 ? s.wins / s.games : 0.5;
+      return {
+        id: s.id,
+        games: roundNum(s.games, 2),
+        wins: roundNum(s.wins, 2),
+        pickRate: roundNum(pickRate, 4),
+        winRate: roundNum(winRate, 4),
+        rank: bayesianRankScore(s.wins, s.games, pickRate, roleWr),
+      };
+    })
+    .sort((a, b) => b.rank - a.rank)
+    .slice(0, 5)
+    .map(({ rank: _r, ...rest }) => rest);
+
+  const starterMap = new Map<string, { ids: number[]; games: number; wins: number }>();
+  for (const st of prev.starters) {
+    const key = st.ids.join(',');
+    starterMap.set(key, { ids: st.ids, games: st.games * retentionFactor, wins: st.wins * retentionFactor });
+  }
+  for (const st of next.starters) {
+    const key = st.ids.join(',');
+    const cur = starterMap.get(key) || { ids: st.ids, games: 0, wins: 0 };
+    cur.games += st.games;
+    cur.wins += st.wins;
+    starterMap.set(key, cur);
+  }
+  const starters: MetaStarterStat[] = [...starterMap.values()]
+    .filter((s) => s.games >= MIN_EFFECTIVE_GAMES)
+    .map((s) => {
+      const pickRate = games > 0 ? s.games / games : 0;
+      const winRate = s.games > 0 ? s.wins / s.games : 0.5;
+      return {
+        ids: s.ids,
+        games: roundNum(s.games, 2),
+        wins: roundNum(s.wins, 2),
+        pickRate: roundNum(pickRate, 4),
+        winRate: roundNum(winRate, 4),
+        rank: bayesianRankScore(s.wins, s.games, pickRate, roleWr),
+      };
+    })
+    .sort((a, b) => b.rank - a.rank)
+    .slice(0, 5)
+    .map(({ rank: _r, ...rest }) => rest);
+
+  const runeMap = new Map<string, { primaryStyleId: number; subStyleId: number; selectedPerkIds: number[]; games: number; wins: number }>();
+  for (const r of prev.runes) {
+    const key = `${r.primaryStyleId}:${r.subStyleId}:${r.selectedPerkIds.join(',')}`;
+    runeMap.set(key, {
+      primaryStyleId: r.primaryStyleId,
+      subStyleId: r.subStyleId,
+      selectedPerkIds: r.selectedPerkIds,
+      games: r.games * retentionFactor,
+      wins: r.wins * retentionFactor,
+    });
+  }
+  for (const r of next.runes) {
+    const key = `${r.primaryStyleId}:${r.subStyleId}:${r.selectedPerkIds.join(',')}`;
+    const cur = runeMap.get(key) || { primaryStyleId: r.primaryStyleId, subStyleId: r.subStyleId, selectedPerkIds: r.selectedPerkIds, games: 0, wins: 0 };
+    cur.games += r.games;
+    cur.wins += r.wins;
+    runeMap.set(key, cur);
+  }
+  const runes: MetaRuneStat[] = [...runeMap.values()]
+    .filter((s) => s.games >= MIN_EFFECTIVE_GAMES)
+    .map((s) => {
+      const pickRate = games > 0 ? s.games / games : 0;
+      const winRate = s.games > 0 ? s.wins / s.games : 0.5;
+      return {
+        primaryStyleId: s.primaryStyleId,
+        subStyleId: s.subStyleId,
+        selectedPerkIds: s.selectedPerkIds,
+        games: roundNum(s.games, 2),
+        wins: roundNum(s.wins, 2),
+        winRate: roundNum(winRate, 4),
+        rank: bayesianRankScore(s.wins, s.games, pickRate, roleWr),
+      };
+    })
+    .sort((a, b) => b.rank - a.rank)
+    .slice(0, 5)
+    .map(({ rank: _r, ...rest }) => rest);
+
+  const spellMap = new Map<string, { ids: number[]; games: number; wins: number }>();
+  for (const sp of prev.spells) {
+    const key = sp.ids.join(',');
+    spellMap.set(key, { ids: sp.ids, games: sp.games * retentionFactor, wins: sp.wins * retentionFactor });
+  }
+  for (const sp of next.spells) {
+    const key = sp.ids.join(',');
+    const cur = spellMap.get(key) || { ids: sp.ids, games: 0, wins: 0 };
+    cur.games += sp.games;
+    cur.wins += sp.wins;
+    spellMap.set(key, cur);
+  }
+  const spells: MetaSpellStat[] = [...spellMap.values()]
+    .filter((s) => s.games >= MIN_EFFECTIVE_GAMES)
+    .map((s) => {
+      const pickRate = games > 0 ? s.games / games : 0;
+      const winRate = s.games > 0 ? s.wins / s.games : 0.5;
+      return {
+        ids: s.ids,
+        games: roundNum(s.games, 2),
+        wins: roundNum(s.wins, 2),
+        winRate: roundNum(winRate, 4),
+        rank: bayesianRankScore(s.wins, s.games, pickRate, roleWr),
+      };
+    })
+    .sort((a, b) => b.rank - a.rank)
+    .slice(0, 5)
+    .map(({ rank: _r, ...rest }) => rest);
+
+  return {
+    games,
+    wins,
+    winRate: roundNum(roleWr, 4),
+    coreItems,
+    boots,
+    starters,
+    runes,
+    spells,
+  };
+}
+
+export function mergeMetaBuilds(prev: MetaBuilds, fresh: MetaBuilds, maxWindowGames = MAX_WINDOW_GAMES): MetaBuilds {
+  if (fresh.sampleGames <= 0) return prev;
+  const retentionFactor = prev.sampleGames > 0 && prev.sampleGames + fresh.sampleGames > maxWindowGames
+    ? Math.max(0, (maxWindowGames - fresh.sampleGames) / prev.sampleGames)
+    : 1;
+
+  const champIds = new Set([...Object.keys(prev.champions), ...Object.keys(fresh.champions)]);
+  const champions: MetaBuilds['champions'] = {};
+  const allRoles: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'SUPPORT'];
+
+  for (const champId of champIds) {
+    const prevRoles = prev.champions[champId] || {};
+    const freshRoles = fresh.champions[champId] || {};
+    const mergedRoles: Partial<Record<Role, MetaRoleBuild>> = {};
+    for (const role of allRoles) {
+      const merged = mergeRoleBuilds(prevRoles[role], freshRoles[role], retentionFactor);
+      if (merged) mergedRoles[role] = merged;
+    }
+    if (Object.keys(mergedRoles).length) {
+      champions[champId] = mergedRoles;
+    }
+  }
+
+  return {
+    patch: fresh.patch,
+    generatedAt: fresh.generatedAt,
+    sampleGames: Math.round(prev.sampleGames * retentionFactor + fresh.sampleGames),
+    champions,
+  };
+}
+
 async function collectSamplePlayers(apiKey: string, limiter: RiotRateLimiter) {
-  const highPriority: { puuid: string; region: 'europe' | 'asia'; queueId: number }[] = [];
+  const soloHigh: { puuid: string; region: 'europe' | 'asia'; queueId: number }[] = [];
+  const flexHigh: { puuid: string; region: 'europe' | 'asia'; queueId: number }[] = [];
   const masterPool: { puuid: string; region: 'europe' | 'asia'; queueId: number }[] = [];
   const seen = new Set<string>();
 
@@ -603,17 +850,38 @@ async function collectSamplePlayers(apiKey: string, limiter: RiotRateLimiter) {
           seen.add(dedupKey);
           const item = { puuid: entry.puuid, region, queueId: q.queueId };
           if (tier === 'master') masterPool.push(item);
-          else highPriority.push(item);
+          else if (q.queueId === 420) soloHigh.push(item);
+          else flexHigh.push(item);
         }
       }
     }
   }
 
-  const combined = [...shuffle(highPriority), ...shuffle(masterPool)];
-  return combined.slice(0, MAX_PUUIDS_TOTAL);
+  const soloTarget = Math.round(MAX_PUUIDS_TOTAL * 0.8);
+  const flexTarget = MAX_PUUIDS_TOTAL - soloTarget;
+  const picked = [
+    ...shuffle(soloHigh).slice(0, soloTarget),
+    ...shuffle(flexHigh).slice(0, flexTarget),
+  ];
+  if (picked.length < MAX_PUUIDS_TOTAL) {
+    picked.push(...shuffle(masterPool).slice(0, MAX_PUUIDS_TOTAL - picked.length));
+  }
+  return shuffle(picked);
+}
+
+function readPreviousSamePatch(patch: string): MetaBuildsWithHistory | null {
+  if (!fs.existsSync(OUT_FILE)) return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(OUT_FILE, 'utf8')) as MetaBuildsWithHistory;
+    if (parsed && parsed.patch === patch && parsed.champions && typeof parsed.sampleGames === 'number') {
+      return parsed;
+    }
+  } catch { /* ignore invalid previous file */ }
+  return null;
 }
 
 async function main(): Promise<void> {
+  const startedAt = Date.now();
   const apiKey = process.env.RIOT_API_KEY?.trim();
   if (!apiKey) {
     console.error('Missing RIOT_API_KEY environment variable.');
@@ -624,45 +892,69 @@ async function main(): Promise<void> {
   const catalog = await loadCatalog();
   console.log(`Target patch: ${catalog.patch} (${catalog.fullVersion})`);
 
+  const previous = readPreviousSamePatch(catalog.patch);
+  const alreadyProcessed = new Set<string>(previous?.recentMatchIds || []);
+  if (previous) {
+    console.log(`Found existing patch ${catalog.patch} snapshot (${previous.sampleGames} games, ${alreadyProcessed.size} tracked IDs).`);
+  }
+
   const limiter = new RiotRateLimiter();
   const players = await collectSamplePlayers(apiKey, limiter);
   console.log(`Sampled ${players.length} high-elo player queues (Challenger/Grandmaster/Master).`);
 
-  const matchQueue: { matchId: string; region: 'europe' | 'asia' }[] = [];
-  const seenMatches = new Set<string>();
+  const matchQueue: { matchId: string; region: 'europe' | 'asia'; recency: number }[] = [];
+  const seenMatches = new Set<string>(alreadyProcessed);
 
   for (const player of players) {
+    if (Date.now() - startedAt > MAX_RUNTIME_MS * 0.25) break;
     const count = player.queueId === 420 ? 15 : 10;
     const url = `https://${player.region}.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(player.puuid)}/ids?queue=${player.queueId}&type=ranked&start=0&count=${count}`;
     const ids = await riotGet<string[]>(url, apiKey, limiter);
-    for (const matchId of ids || []) {
+    (ids || []).forEach((matchId, idx) => {
       if (!seenMatches.has(matchId)) {
         seenMatches.add(matchId);
-        matchQueue.push({ matchId, region: player.region });
+        matchQueue.push({ matchId, region: player.region, recency: idx });
       }
-    }
+    });
   }
 
-  const sampledMatches = shuffle(matchQueue).slice(0, MAX_MATCHES_TOTAL);
-  console.log(`Collected ${seenMatches.size} unique match IDs; downloading up to ${sampledMatches.length} matches...`);
+  const sampledMatches = shuffle(matchQueue)
+    .sort((a, b) => a.recency - b.recency)
+    .slice(0, MAX_MATCHES_TOTAL);
+  console.log(`Collected ${matchQueue.length} new unique match IDs; downloading up to ${sampledMatches.length} matches...`);
 
   const aggregator = new MetaAggregator(catalog);
+  const newlyProcessedIds: string[] = [];
   let processed = 0;
 
   for (const m of sampledMatches) {
+    if (Date.now() - startedAt > MAX_RUNTIME_MS) {
+      console.log('Time budget reached; saving accumulated matches...');
+      break;
+    }
     const url = `https://${m.region}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(m.matchId)}`;
     const dto = await riotGet<RiotMatchDto>(url, apiKey, limiter);
     processed += 1;
-    if (dto) aggregator.ingestMatch(dto);
-    if (processed % 25 === 0 || processed === sampledMatches.length) {
+    if (dto) {
+      aggregator.ingestMatch(dto);
+      newlyProcessedIds.push(m.matchId);
+    }
+    if (processed % 100 === 0 || processed === sampledMatches.length) {
       console.log(`Processed ${processed}/${sampledMatches.length} matches (valid patch ${catalog.patch} games: ${aggregator.sampleGames})`);
     }
   }
 
-  const output = aggregator.buildOutput();
+  const freshOutput = aggregator.buildOutput();
+  const merged = previous ? mergeMetaBuilds(previous, freshOutput) : freshOutput;
+  const combinedHistory = [...(previous?.recentMatchIds || []), ...newlyProcessedIds].slice(-MAX_TRACKED_MATCH_IDS);
+  const finalOutput: MetaBuildsWithHistory = {
+    ...merged,
+    recentMatchIds: combinedHistory,
+  };
+
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
-  fs.writeFileSync(OUT_FILE, JSON.stringify(output), 'utf8');
-  console.log(`Saved ${Object.keys(output.champions).length} champions from ${output.sampleGames} valid games to ${OUT_FILE}`);
+  fs.writeFileSync(OUT_FILE, JSON.stringify(finalOutput), 'utf8');
+  console.log(`Saved ${Object.keys(finalOutput.champions).length} champions from ${finalOutput.sampleGames} rolling valid games to ${OUT_FILE}`);
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename);

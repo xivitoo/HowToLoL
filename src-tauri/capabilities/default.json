@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default desktop capabilities for HowToLoL",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "opener:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://ddragon.leagueoflegends.com/**" },
+        { "url": "https://github.com/xivitoo/howtolol/releases/download/**" },
+        { "url": "https://*.githubusercontent.com/**" }
+      ]
+    }
+  ]
+}
