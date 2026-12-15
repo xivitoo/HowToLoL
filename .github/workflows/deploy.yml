@@ -89,7 +89,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           GAMES=$(node -e "const d=require('./resources/data/meta-builds.json'); console.log(d.sampleGames||0)")
-          if [ "$GAMES" -lt 50 ]; then
+          if [ "$GAMES" -lt 250 ]; then
             echo "Skipping upload: only $GAMES valid games collected (likely patch maintenance)."
             exit 0
           fi
