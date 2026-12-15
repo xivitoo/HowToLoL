@@ -3,7 +3,7 @@
 // with a one-click toggle per enemy for Cosmic Insight (+18 summoner haste).
 import { useEffect, useRef, useState } from 'react';
 import type { LivePlayer, PlayingGame } from '../../../core/live/types.ts';
-import { playerKey } from '../../liveGame/index.ts';
+import { playerKey } from '../../liveGame/gameModel.ts';
 
 const LUCIDITY_BOOTS_IDS = new Set([3158, 3171]);
 export const COSMIC_INSIGHT_ID = 8347;
