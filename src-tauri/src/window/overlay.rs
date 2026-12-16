@@ -74,7 +74,8 @@ impl Overlay {
             win32::show_without_focus(&window);
             win32::keep_on_top(&window);
         } else {
-            window.hide()?;
+            win32::hide(&window);
+            let _ = window.hide();
         }
         Ok(())
     }

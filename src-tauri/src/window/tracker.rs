@@ -60,7 +60,8 @@ pub fn spawn(app: AppHandle) {
                 was_pressed = false;
                 sent = None;
                 grip = None;
-                if window.is_visible().unwrap_or(false) {
+                if win32::is_visible(&window) {
+                    win32::hide(&window);
                     let _ = window.hide();
                 }
                 continue;
