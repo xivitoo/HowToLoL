@@ -1,6 +1,6 @@
 // Exports a rune page and summoner spells to the League client.
-// Every exported rune page is a new page: earlier ones (the app's too) are kept. Only when the
-// account has no free page can the caller confirm overwriting an editable page.
+// Overwrites the active editable rune page when requested, or creates a new page when a free
+// slot is available.
 import type { Role } from '../data/types.ts';
 import type { RunePage } from '../engine/types.ts';
 import type { RawJson } from '../shared/json.ts';
@@ -111,15 +111,18 @@ async function repairPageFromLcu(
 }
 
 function isNonSlotError(err: unknown, pages: RawJson[]): boolean {
-  if (!pages.some((p) => p.isEditable)) return true;
   const msg = err instanceof Error ? err.message : String(err ?? '');
+  if (/max pages/i.test(msg)) return false;
+  if (!pages.some((p) => p.isEditable)) return true;
   return /invalid|perk|style|in.?game|locked|forbidden|403|not allowed/i.test(msg);
 }
 
 async function updateExistingPage(lcu: Lcu, target: RawJson, body: Record<string, unknown>): Promise<void> {
   try {
     await lcu.request('PUT', `/lol-perks/v1/pages/${target.id}`, { ...target, ...body, id: target.id });
-    try { await lcu.request('PUT', '/lol-perks/v1/currentpage', target.id); } catch { /* ignore */ }
+    if (!target.current) {
+      try { await lcu.request('PUT', '/lol-perks/v1/currentpage', target.id); } catch { /* ignore */ }
+    }
     return;
   } catch (putErr) {
     if (target.isDeletable === false) throw putErr;
@@ -161,12 +164,34 @@ export async function exportRunePage(
     }
   };
 
+  const writeWithRepair = async (target: RawJson) => {
+    try {
+      await updateExistingPage(lcu, target, body);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      if (/400|invalid|perk|style/i.test(msg) && await repairPageFromLcu(lcu, body)) {
+        await updateExistingPage(lcu, target, body);
+        return;
+      }
+      throw err;
+    }
+  };
+
+  // When overwriting is enabled, prioritize the editable page the player is currently on.
+  if (overwriteCurrent) {
+    const activeEditable = editablePages.find((p) => p.current);
+    if (activeEditable) {
+      await writeWithRepair(activeEditable);
+      return { status: 'ok' };
+    }
+  }
+
   if (reuseAppPage) {
     const existingApp = editablePages.find(
       (p) => typeof p.name === 'string' && p.name.startsWith(`${PAGE_PREFIX}:`),
     );
     if (existingApp) {
-      await updateExistingPage(lcu, existingApp, body);
+      await writeWithRepair(existingApp);
       return { status: 'ok' };
     }
   }
@@ -177,7 +202,7 @@ export async function exportRunePage(
     return { status: 'ok' };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err ?? '');
-    if (/400|invalid|perk|style/i.test(msg)) {
+    if (/400|invalid|perk|style/i.test(msg) && !/max pages/i.test(msg)) {
       const repaired = await repairPageFromLcu(lcu, body);
       if (repaired) {
         const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
@@ -187,9 +212,12 @@ export async function exportRunePage(
     }
     if (isNonSlotError(err, pages)) throw err;
     if (!overwriteCurrent) return { status: 'noSlot' };
-    const target = editablePages.find((p) => p.current) || editablePages[0];
+    const target = editablePages.find((p) => p.current)
+      || editablePages[0]
+      || pages.find((p) => p.current && p.isDeletable !== false)
+      || pages.find((p) => p.isDeletable !== false);
     if (!target) throw err;
-    await updateExistingPage(lcu, target, body);
+    await writeWithRepair(target);
     return { status: 'ok' };
   }
 }

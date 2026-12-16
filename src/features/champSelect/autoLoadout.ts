@@ -81,7 +81,7 @@ export function setupAutoLoadout({
       if (needRunes && build.runes) {
         lastRunesKey = targetKey;
         try {
-          const res = await exports.runePage(build.runes, data.champName(myChamp), false, true);
+          const res = await exports.runePage(build.runes, data.champName(myChamp), true, true);
           if (res.status === 'ok') {
             toast.show(i18n.t('loadout.autoRunesApplied', { champ: myChamp }));
           } else {

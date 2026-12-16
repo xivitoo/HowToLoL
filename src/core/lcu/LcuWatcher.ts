@@ -10,8 +10,8 @@ import { fetchRoster, ranksFrom, withMyPosition } from './roster.ts';
 import type { ClientRunePage, Draft, GameMode, LcuConnection, LcuEvent, LcuStatus, PlayerRanks, RosterEntry } from './types.ts';
 
 const ROSTER_RETRY_MS = 5000;
-const RUNE_POLL_MS = 1500;
-const SESSION_DEBOUNCE_MS = 120;
+const DRAFT_POLL_MS = 600;
+const SESSION_DEBOUNCE_MS = 100;
 
 export type WatcherMessage =
   | ['lcu:status', LcuStatus] | ['lcu:phase', string] | ['lcu:mode', GameMode | null]
@@ -220,7 +220,7 @@ export class LcuWatcher {
     clearTimeout(this.runeTimer);
     this.runeTimer = undefined;
     if (!this.status.connected || !this.draft) return;
-    const interval = this.options.runePollMs ?? RUNE_POLL_MS;
+    const interval = this.options.runePollMs ?? DRAFT_POLL_MS;
     if (interval <= 0) return;
     this.runeTimer = setTimeout(() => {
       void (async () => {

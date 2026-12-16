@@ -1,10 +1,9 @@
-// Export actions with their feedback: a toast on success or failure, and a confirmation before
-// a rune page overwrites the selected one when the account has no free page.
+// Export actions with their feedback: a toast on success or failure, and direct overwrite of
+// the active rune page so the player never hits the rune page limit.
 import type { Build } from '../../../core/engine/types.ts';
 import { errorMessage } from '../../../platform/index.ts';
 import { useService } from '../../../shared/hooks/services.tsx';
 import { useT } from '../../../shared/i18n/useT.ts';
-import { ModalController } from '../../../shared/ui/overlays/ModalController.tsx';
 import { ToastController } from '../../../shared/ui/overlays/ToastController.ts';
 import { useGameData } from '../../database/index.ts';
 import { ExportService } from '../ExportService.ts';
@@ -14,7 +13,6 @@ export function useExports() {
   const data = useGameData();
   const exports = useService(ExportService);
   const toast = useService(ToastController);
-  const modal = useService(ModalController);
   const fail = (key: string, e: unknown) => toast.show(t(key, { error: errorMessage(e) }), { error: true });
 
   return {
@@ -34,10 +32,10 @@ export function useExports() {
       if (!build.runes) return;
       const name = data.champName(build.championId);
       try {
-        let res = await exports.runePage(build.runes, name);
+        const res = await exports.runePage(build.runes, name, true, true);
         if (res.status === 'noSlot') {
-          if (!(await modal.confirm(t('loadout.noSlotTitle'), t('loadout.noSlot'), t('loadout.overwrite')))) return;
-          res = await exports.runePage(build.runes, name, true);
+          toast.show(t('loadout.autoRunesNoSlot'), { error: true });
+          return;
         }
         toast.show(t('loadout.runesExported'));
       } catch (err) { fail('loadout.exportFailed', err); }

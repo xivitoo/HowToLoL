@@ -16,8 +16,8 @@ export interface AutoDraftDeps {
   toast: ToastController;
 }
 
-const MAX_RETRIES = 4;
-const RETRY_DELAY_MS = 350;
+const MAX_RETRIES = 15;
+const RETRY_DELAY_MS = 600;
 
 export function setupAutoDraft({ client, database, settings, manual, i18n, toast }: AutoDraftDeps) {
   let acceptedCheck = false;
@@ -34,7 +34,10 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
 
   const scheduleRetry = () => {
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(() => { void evaluate(); }, RETRY_DELAY_MS);
+    retryTimer = setTimeout(() => {
+      void client.refreshChampSelect();
+      void evaluate();
+    }, RETRY_DELAY_MS);
   };
 
   const runOnce = async () => {
@@ -94,7 +97,7 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
       ...draft.theirTeam.map((m) => m.championId).filter((id): id is string => !!id),
     ]);
 
-    // Preselect preferred ban as soon as our ban turn is active.
+    // Preselect preferred ban as soon as our ban turn becomes active (after PLANNING in Normal/Flex/SoloQ, or on our ban turn in Clash).
     if (
       s.autoPreselectBan
       && preselectedBanGameId !== draft.gameId
@@ -121,7 +124,7 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
     }
 
     // Preselect preferred pick:
-    // - Before our pick turn (e.g. PLANNING / BAN), set pick intent via my-selection.
+    // - During PLANNING / before our pick turn, declare pick intent via my-selection (survives the initial 5s intro lock).
     // - During our active pick turn (myPickAction.isInProgress), hover via actions/{id}.
     if (s.autoPreselectPick && !me.locked && !me.championId) {
       const pickId = s.preferredPicks?.[myRole] || null;
