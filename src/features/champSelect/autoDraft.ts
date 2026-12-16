@@ -16,18 +16,35 @@ export interface AutoDraftDeps {
   toast: ToastController;
 }
 
+const MAX_RETRIES = 4;
+const RETRY_DELAY_MS = 350;
+
 export function setupAutoDraft({ client, database, settings, manual, i18n, toast }: AutoDraftDeps) {
   let acceptedCheck = false;
   let preselectedPickGameId: number | null = null;
   let preselectedBanGameId: number | null = null;
-  let inFlight = false;
+  let banAttempts = 0;
+  let pickAttempts = 0;
+  let lastGameId: number | null = null;
+  let running = false;
+  let dirty = false;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const evaluate = async () => {
+  const scheduleRetry = () => {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => { void evaluate(); }, RETRY_DELAY_MS);
+  };
+
+  const runOnce = async () => {
     const { lcu, phase, draft } = client.store.get();
     if (!lcu.connected) {
       acceptedCheck = false;
       preselectedPickGameId = null;
       preselectedBanGameId = null;
+      lastGameId = null;
+      banAttempts = 0;
+      pickAttempts = 0;
+      clearTimeout(retryTimer);
       return;
     }
 
@@ -49,7 +66,14 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
     acceptedCheck = false;
 
     // 2. Preselect preferred ban and pick during Champion Select
-    if (phase !== 'ChampSelect' || !draft || inFlight) return;
+    if (phase !== 'ChampSelect' || !draft) return;
+
+    if (lastGameId !== draft.gameId) {
+      lastGameId = draft.gameId;
+      banAttempts = 0;
+      pickAttempts = 0;
+    }
+
     if (!s.autoPreselectPick && !s.autoPreselectBan) return;
 
     const data = database.data;
@@ -65,60 +89,75 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
       ...draft.theirTeam.map((m) => m.championId).filter((id): id is string => !!id),
     ]);
 
-    inFlight = true;
-    try {
-      // Preselect preferred ban when it is our ban turn.
-      if (
-        s.autoPreselectBan
-        && preselectedBanGameId !== draft.gameId
-        && draft.myBanAction
-        && draft.myBanAction.isInProgress
-        && !draft.myBanAction.championId
-      ) {
-        const banId = s.preferredBans?.[myRole] || null;
-        const banChamp = banId ? data.champ(banId) : null;
-        if (banChamp && !unavailable.has(banChamp.id)) {
+    // Preselect preferred ban as soon as our ban turn is active.
+    if (
+      s.autoPreselectBan
+      && preselectedBanGameId !== draft.gameId
+      && banAttempts < MAX_RETRIES
+      && draft.myBanAction
+      && draft.myBanAction.isInProgress
+      && !draft.myBanAction.championId
+    ) {
+      const banId = s.preferredBans?.[myRole] || null;
+      const banChamp = banId ? data.champ(banId) : null;
+      if (banChamp && !unavailable.has(banChamp.id)) {
+        banAttempts += 1;
+        try {
+          await client.lcu.request('PATCH', `/lol-champ-select/v1/session/actions/${draft.myBanAction.id}`, {
+            championId: Number(banChamp.key),
+            completed: false,
+          });
           preselectedBanGameId = draft.gameId;
-          try {
-            await client.lcu.request('PATCH', `/lol-champ-select/v1/session/actions/${draft.myBanAction.id}`, {
-              championId: Number(banChamp.key),
-              completed: false,
-            });
-            toast.show(i18n.t('draft.autoBanPreselected', { champ: banChamp.id }));
-          } catch {
-            // Ignore transient LCU errors.
-          }
+          toast.show(i18n.t('draft.autoBanPreselected', { champ: banChamp.id }));
+        } catch {
+          if (banAttempts < MAX_RETRIES) scheduleRetry();
         }
       }
+    }
 
-      // Preselect preferred pick during PLANNING or before locking in during BAN_PICK.
-      if (
-        s.autoPreselectPick
-        && preselectedPickGameId !== draft.gameId
-        && draft.myPickAction
-        && !me.locked
-        && !me.championId
-        && !me.hoverId
-      ) {
-        const pickId = s.preferredPicks?.[myRole] || null;
-        const pickChamp = pickId ? data.champ(pickId) : null;
-        const pickable = client.pickable;
-        const canPick = !pickable.length || (pickChamp && pickable.includes(Number(pickChamp.key)));
-        if (pickChamp && canPick && !unavailable.has(pickChamp.id)) {
+    // Preselect preferred pick during PLANNING or before locking in during BAN_PICK.
+    if (
+      s.autoPreselectPick
+      && preselectedPickGameId !== draft.gameId
+      && pickAttempts < MAX_RETRIES
+      && draft.myPickAction
+      && !me.locked
+      && !me.championId
+      && !me.hoverId
+    ) {
+      const pickId = s.preferredPicks?.[myRole] || null;
+      const pickChamp = pickId ? data.champ(pickId) : null;
+      const pickable = client.pickable;
+      const canPick = !pickable.length || (pickChamp && pickable.includes(Number(pickChamp.key)));
+      if (pickChamp && canPick && !unavailable.has(pickChamp.id)) {
+        pickAttempts += 1;
+        try {
+          await client.lcu.request('PATCH', `/lol-champ-select/v1/session/actions/${draft.myPickAction.id}`, {
+            championId: Number(pickChamp.key),
+            completed: false,
+          });
           preselectedPickGameId = draft.gameId;
-          try {
-            await client.lcu.request('PATCH', `/lol-champ-select/v1/session/actions/${draft.myPickAction.id}`, {
-              championId: Number(pickChamp.key),
-              completed: false,
-            });
-            toast.show(i18n.t('draft.autoPickPreselected', { champ: pickChamp.id }));
-          } catch {
-            // Ignore transient LCU errors.
-          }
+          toast.show(i18n.t('draft.autoPickPreselected', { champ: pickChamp.id }));
+        } catch {
+          if (pickAttempts < MAX_RETRIES) scheduleRetry();
         }
       }
+    }
+  };
+
+  const evaluate = async () => {
+    if (running) {
+      dirty = true;
+      return;
+    }
+    running = true;
+    try {
+      do {
+        dirty = false;
+        await runOnce();
+      } while (dirty);
     } finally {
-      inFlight = false;
+      running = false;
     }
   };
 

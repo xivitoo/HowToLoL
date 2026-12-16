@@ -1,6 +1,6 @@
 // Exports a rune page and summoner spells to the League client.
 // Every exported rune page is a new page: earlier ones (the app's too) are kept. Only when the
-// account has no free page can the caller confirm overwriting the currently selected page.
+// account has no free page can the caller confirm overwriting an editable page.
 import type { Role } from '../data/types.ts';
 import type { RunePage } from '../engine/types.ts';
 import type { RawJson } from '../shared/json.ts';
@@ -9,12 +9,104 @@ import type { Lcu } from './types.ts';
 const PAGE_PREFIX = 'HowToLoL';
 const FLASH = 4;
 
+// Retired stat shard IDs (5002 Armor, 5003 MR) cause LCU 400 if present in cached/meta pages.
+const LEGACY_SHARD_MAP: Record<number, number> = {
+  5002: 5011,
+  5003: 5011,
+};
+
+const FALLBACK_SHARDS: [number, number, number] = [5008, 5008, 5011];
+
 export type ExportResult = { status: 'ok' | 'noSlot' };
+
+function sanitizePerks(ids: number[]): number[] {
+  return ids.map((raw, idx) => {
+    const id = Number(raw);
+    if (idx >= 6 && LEGACY_SHARD_MAP[id]) return LEGACY_SHARD_MAP[id];
+    return id;
+  });
+}
+
+async function resolveValidPerks(lcu: Lcu, runes: RunePage): Promise<number[]> {
+  const base = sanitizePerks(runes.selectedPerkIds);
+  if (base.some((id) => !Number.isFinite(id) || id <= 0)) {
+    throw new Error('Invalid perk selection');
+  }
+  try {
+    const [catalogRaw, stylesRaw] = await Promise.all([
+      lcu.get('/lol-perks/v1/perks').catch(() => null),
+      lcu.get('/lol-perks/v1/styles').catch(() => null),
+    ]);
+    const validIds = new Set<number>(
+      Array.isArray(catalogRaw) ? catalogRaw.map((p: RawJson) => Number(p?.id)).filter((id) => id > 0) : [],
+    );
+    const styles: RawJson[] = Array.isArray(stylesRaw) ? stylesRaw : [];
+    const primaryStyle = styles.find((s) => Number(s?.id) === Number(runes.primaryStyleId));
+    const subStyle = styles.find((s) => Number(s?.id) === Number(runes.subStyleId));
+
+    const fixed = [...base];
+
+    // Ensure primary slots (0..3) belong to primaryStyle and exist in LCU catalog
+    if (primaryStyle && Array.isArray(primaryStyle.slots)) {
+      for (let i = 0; i < 4; i++) {
+        const slotPerks: number[] = (primaryStyle.slots[i]?.perks || []).map(Number).filter((id: number) => !validIds.size || validIds.has(id));
+        if (slotPerks.length && !slotPerks.includes(fixed[i])) {
+          fixed[i] = slotPerks[0];
+        }
+      }
+    }
+
+    // Ensure secondary slots (4..5) belong to subStyle, exist, and come from different rows
+    if (subStyle && Array.isArray(subStyle.slots)) {
+      const subRows: number[][] = subStyle.slots
+        .slice(1, 4)
+        .map((sl: RawJson) => (sl?.perks || []).map(Number).filter((id: number) => !validIds.size || validIds.has(id)))
+        .filter((row: number[]) => row.length > 0);
+      const row4 = subRows.findIndex((r) => r.includes(fixed[4]));
+      const row5 = subRows.findIndex((r) => r.includes(fixed[5]));
+      if (row4 === -1 && subRows[0]) {
+        fixed[4] = subRows[0][0];
+      }
+      const actualRow4 = subRows.findIndex((r) => r.includes(fixed[4]));
+      if (row5 === -1 || row5 === actualRow4) {
+        const altRow = subRows.find((_, idx) => idx !== actualRow4);
+        if (altRow) fixed[5] = altRow[0];
+      }
+    }
+
+    // Ensure stat shards (6..8) exist in LCU catalog
+    if (validIds.size) {
+      for (let i = 0; i < 3; i++) {
+        if (!validIds.has(fixed[6 + i])) {
+          fixed[6 + i] = FALLBACK_SHARDS[i];
+        }
+      }
+    }
+    return fixed;
+  } catch {
+    return base;
+  }
+}
 
 function isNonSlotError(err: unknown, pages: RawJson[]): boolean {
   if (!pages.some((p) => p.isEditable)) return true;
   const msg = err instanceof Error ? err.message : String(err ?? '');
   return /invalid|perk|style|in.?game|locked|forbidden|403|not allowed/i.test(msg);
+}
+
+async function updateExistingPage(lcu: Lcu, target: RawJson, body: Record<string, unknown>): Promise<void> {
+  try {
+    await lcu.request('PUT', `/lol-perks/v1/pages/${target.id}`, { ...body, id: target.id });
+    try { await lcu.request('PUT', '/lol-perks/v1/currentpage', target.id); } catch { /* ignore */ }
+    return;
+  } catch (putErr) {
+    if (target.isDeletable === false) throw putErr;
+  }
+  await lcu.request('DELETE', `/lol-perks/v1/pages/${target.id}`);
+  const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
+  if (created && typeof created === 'object' && typeof created.id === 'number' && !created.current) {
+    try { await lcu.request('PUT', '/lol-perks/v1/currentpage', created.id); } catch { /* ignore */ }
+  }
 }
 
 export async function exportRunePage(
@@ -26,30 +118,52 @@ export async function exportRunePage(
   if (!runes || !Array.isArray(runes.selectedPerkIds) || runes.selectedPerkIds.length !== 9) {
     throw new Error('Invalid rune page');
   }
-  const pages: RawJson[] = (await lcu.get('/lol-perks/v1/pages')) || [];
+  const selectedPerkIds = await resolveValidPerks(lcu, runes);
+
+  const [pagesRaw, inventory] = await Promise.all([
+    lcu.get('/lol-perks/v1/pages').catch(() => []),
+    lcu.get('/lol-perks/v1/inventory').catch(() => null),
+  ]);
+  const pages: RawJson[] = Array.isArray(pagesRaw) ? pagesRaw : [];
+  const editablePages = pages.filter((p) => p.isEditable);
+  const ownedSlots = typeof inventory?.ownedPageCount === 'number' ? inventory.ownedPageCount : null;
+
   const body = {
     name: `${PAGE_PREFIX}: ${name}`.slice(0, 25),
     primaryStyleId: Number(runes.primaryStyleId),
     subStyleId: Number(runes.subStyleId),
-    selectedPerkIds: runes.selectedPerkIds.map(Number),
+    selectedPerkIds,
     current: true,
   };
+
   const ensureCurrent = async (created: RawJson) => {
     if (created && typeof created === 'object' && typeof created.id === 'number' && !created.current) {
       try { await lcu.request('PUT', '/lol-perks/v1/currentpage', created.id); } catch { /* ignore */ }
     }
   };
+
   if (reuseAppPage) {
-    const existingApp = pages.find(
-      (p) => p.isEditable && p.isDeletable !== false && typeof p.name === 'string' && p.name.startsWith(`${PAGE_PREFIX}:`),
+    const existingApp = editablePages.find(
+      (p) => typeof p.name === 'string' && p.name.startsWith(`${PAGE_PREFIX}:`),
     );
     if (existingApp) {
-      await lcu.request('DELETE', `/lol-perks/v1/pages/${existingApp.id}`);
-      const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
-      await ensureCurrent(created);
+      await updateExistingPage(lcu, existingApp, body);
       return { status: 'ok' };
     }
   }
+
+  const slotsFull = ownedSlots !== null && editablePages.length >= ownedSlots;
+  if (slotsFull && !overwriteCurrent) {
+    return { status: 'noSlot' };
+  }
+
+  if (slotsFull && overwriteCurrent) {
+    const target = editablePages.find((p) => p.current) || editablePages[0];
+    if (!target) return { status: 'noSlot' };
+    await updateExistingPage(lcu, target, body);
+    return { status: 'ok' };
+  }
+
   try {
     const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
     await ensureCurrent(created);
@@ -57,11 +171,9 @@ export async function exportRunePage(
   } catch (err) {
     if (isNonSlotError(err, pages)) throw err;
     if (!overwriteCurrent) return { status: 'noSlot' };
-    const current = pages.find((p) => p.current && p.isEditable) || pages.find((p) => p.isEditable && p.isDeletable !== false);
-    if (!current) throw err;
-    await lcu.request('DELETE', `/lol-perks/v1/pages/${current.id}`);
-    const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
-    await ensureCurrent(created);
+    const target = editablePages.find((p) => p.current) || editablePages[0];
+    if (!target) throw err;
+    await updateExistingPage(lcu, target, body);
     return { status: 'ok' };
   }
 }
