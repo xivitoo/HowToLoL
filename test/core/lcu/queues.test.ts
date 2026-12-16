@@ -10,9 +10,11 @@ const session = (id, extra = {}) => ({ gameData: { queue: { id, gameMode: id ===
 // A custom game as the gameflow session reports it: no queue id, map and game mode on the queue.
 const customSession = (mapId, gameMode) => ({ gameData: { isCustomGame: true, queue: { id: -1, mapId, gameMode } }, map: { id: mapId, gameMode } });
 
-test('only role-based Summoner\'s Rift queues are supported', () => {
+test('supported queues include Summoner\'s Rift role queues and ARAM', () => {
   for (const id of [400, 420, 440, 480, 490, 700]) assert.strictEqual(modeOf(session(id)).supported, true, `queue ${id}`);
-  for (const id of [430, 450, 900, 1700]) assert.strictEqual(modeOf(session(id)).supported, false, `queue ${id}`);
+  const aram = modeOf(session(450));
+  assert.deepStrictEqual([aram.key, aram.supported, aram.recorded], ['aram', true, true]);
+  for (const id of [430, 900, 1700]) assert.strictEqual(modeOf(session(id)).supported, false, `queue ${id}`);
   assert.strictEqual(modeOf({ gameData: { queue: { id: -1 }, isCustomGame: true } }).supported, false);
   assert.strictEqual(modeOf(null), null);
   assert.strictEqual(modeOf(session(440)).rankedQueue, 'RANKED_FLEX_SR');
