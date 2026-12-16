@@ -66,7 +66,8 @@ function scoreItems(
     const wasted = (WEIGHTS[cls].crit || 0) < 0.5 && 'crit' in item.features.stats ? 1 : 0;
     const algoOwn = base.score + effectScore(item, cls).score + coreBonus(item, cls) - forAllies - wasted;
     const metaEntry = metaById.get(item.id);
-    const metaVal = metaRole ? (metaEntry ? metaItemValue(metaEntry.stat, metaRole.winRate) : 0) : null;
+    // Keep non-meta situational items on their algorithmic score instead of penalizing them with 0.
+    const metaVal = metaRole && metaEntry ? metaItemValue(metaEntry.stat, metaRole.winRate) : null;
     const own = blendMetaScore(algoOwn, metaVal) + (lesson ? lesson.bonus : 0);
     const isMetaCore = Boolean(metaEntry && metaEntry.stat.pickRate >= 0.12 && metaEntry.order < 5);
     return {
@@ -147,7 +148,7 @@ export function recommendBuild(db: Db, req: BuildRequest): Build {
   // Items already bought in game stay in the build (first) and are never replaced. From 0:00 in a
   // running match, enemy composition threats already carry full situational weight.
   const have = scored.filter((s) => owned.has(s.item.id)).map((s) => s.item);
-  const start = grow(scored, have, 3, inMatch ? 0.6 : 0.35, style);
+  const start = grow(scored, have, 3, inMatch ? 0.75 : 0.55, style);
   // Buy order of the core: owned items first, then % penetration and multiplier items last,
   // with ties broken by high-elo appearance order when meta data is available.
   const core = start.slice(0, 3).sort((a, b) =>
@@ -159,7 +160,7 @@ export function recommendBuild(db: Db, req: BuildRequest): Build {
   const situ = pickSituational(scored, taken, style);
   // Boots in the slot the game does not report (role quest) leave room for a sixth item.
   const size = req.hiddenBoots ? 6 : 5;
-  const full = grow(scored, taken, size, inMatch ? 0.65 : 0.45, style).slice(0, size);
+  const full = grow(scored, taken, size, inMatch ? 1.0 : 0.85, style).slice(0, size);
   // Why an item: the enemy situation, high-elo meta backing, personal history, and synergy.
   const reasonsOf = (item: Item): TextKey[] => {
     const s = byItem.get(item);

@@ -12,8 +12,8 @@ use crate::error::{Error, Result};
 use crate::window::win32;
 
 pub const LABEL: &str = "overlay";
-const WIDTH: f64 = 340.0;
-const HEIGHT: f64 = 250.0;
+const WIDTH: f64 = 700.0;
+const HEIGHT: f64 = 96.0;
 const SCALE: std::ops::RangeInclusive<f64> = 0.6..=1.4;
 
 #[derive(Clone, Copy)]
@@ -81,7 +81,7 @@ impl Overlay {
 
     pub fn resize(&self, app: &AppHandle, height: f64, drag_height: f64, button: [f64; 4]) -> Result<()> {
         let state = self.update(|s| {
-            s.height = height.clamp(60.0, 460.0);
+            s.height = height.clamp(44.0, 320.0);
             s.drag_height = drag_height.max(0.0);
             s.button = button;
         });
@@ -105,8 +105,8 @@ pub fn window(app: &AppHandle) -> Result<WebviewWindow> {
     app.get_webview_window(LABEL).ok_or_else(|| Error::Other("overlay window missing".into()))
 }
 
-/// Created hidden at start-up, at the right edge of the primary screen's work area; the
-/// frontend moves it to the saved place.
+/// Created hidden at start-up, centered near the top edge of the primary screen's work area;
+/// the frontend moves it to the saved place.
 pub fn create(app: &AppHandle, webview_data: &std::path::Path) -> Result<()> {
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()))
         .title("HowToLoL — widget")
@@ -128,8 +128,8 @@ pub fn create(app: &AppHandle, webview_data: &std::path::Path) -> Result<()> {
         let scale = monitor.scale_factor();
         let area = monitor.work_area();
         let (x, y) = (area.position.x as f64 / scale, area.position.y as f64 / scale);
-        let (w, h) = (area.size.width as f64 / scale, area.size.height as f64 / scale);
-        window.set_position(LogicalPosition::new(x + w - WIDTH - 24.0, y + (h * 0.32).round()))?;
+        let (w, _h) = (area.size.width as f64 / scale, area.size.height as f64 / scale);
+        window.set_position(LogicalPosition::new(x + ((w - WIDTH) * 0.5).max(12.0).round(), y + 12.0))?;
     }
     window.set_ignore_cursor_events(true)?;
     let events = app.clone();

@@ -31,7 +31,18 @@ export function BuildView() {
 
   const choose = async (key: 'championId' | 'enemyId') => {
     const id = await pick({ role: key === 'championId' ? role : null, allowClear: key === 'enemyId' });
-    if (id !== null) service.setTarget({ ...target, [key]: id || null });
+    if (id !== null) {
+      const nextEnemyIds = !id
+        ? []
+        : (target.enemyIds && target.enemyIds.length > 1 && target.enemyIds.includes(id)
+            ? target.enemyIds
+            : [id]);
+      service.setTarget({
+        ...target,
+        [key]: id || null,
+        ...(key === 'enemyId' ? { enemyIds: nextEnemyIds } : {}),
+      });
+    }
   };
   const picker = (id: string | null, key: 'championId' | 'enemyId', label: string) => (
     <button className="build-picker" onClick={() => { void choose(key); }}>

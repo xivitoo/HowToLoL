@@ -31,6 +31,11 @@ pub fn run() {
         .build(tauri::generate_context!());
     match app {
         Ok(app) => app.run(|_, _| {}),
-        Err(e) => eprintln!("HowToLoL failed to start: {e}"),
+        Err(e) => {
+            window::fatal::show(&format!(
+                "HowToLoL could not start:\n{e}\n\n\
+                 Make sure Microsoft Edge WebView2 Runtime is installed and not blocked by your antivirus."
+            ));
+        }
     }
 }

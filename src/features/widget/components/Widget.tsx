@@ -1,14 +1,12 @@
-// The in-game widget: next item, build progress, next skill and the lane opponent's items,
-// refreshed from the live match. Pulses and plays a soft chime whenever a new optimal buy
-// threshold (component or full item) is reached.
+// The in-game widget: horizontal HUD bar with next item, build progress, next skill,
+// objective timers, and lane opponent info refreshed from the live match.
 import { useEffect, useRef } from 'react';
 import { widgetWindow } from '../../../platform/index.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
 import { useMaybeGameData } from '../../database/index.ts';
-import { needsStarters } from '../../liveGame/index.ts';
 import type { WidgetUpdate } from '../types.ts';
 import { purchaseAlert, WidgetNext, type PurchaseTier } from './WidgetNext.tsx';
-import { WidgetDetails } from './WidgetDetails.tsx';
+import { WidgetBuildRow, WidgetMatchRow } from './WidgetDetails.tsx';
 import { WidgetSize } from './WidgetSize.tsx';
 
 function playBuyChime(tier: PurchaseTier) {
@@ -67,27 +65,36 @@ export function Widget({ update }: { update: WidgetUpdate }) {
     });
   });
 
-  const hint = state.moveMode ? <div className="w-hint">{t('overlay.moveHint')}</div> : null;
   const move = <span ref={moveButton} className={`w-move ${state.moveMode ? 'on' : ''}`} title={t('overlay.moveButton')}>✥</span>;
   const readyClass = alert.tier === 'full' ? 'ready-full' : alert.tier === 'part' ? 'ready-part' : '';
   return (
     <div id="widget" ref={ref} className={`widget ${readyClass} ${state.moveMode ? 'move' : ''}`} style={{ opacity: state.opacity || 0.92 }}>
       {ready ? (
         <>
-          <div className="w-head">
-            <span>{t(needsStarters(data, game) ? 'live.starters' : 'live.nextItem')}</span>
-            <div className="spacer" />
-            <span className="gold-text">{t('common.gold', { n: game.me.gold })}</span>
-            {move}
+          <div className="w-top">
+            <WidgetNext game={game} model={model} />
+            <WidgetBuildRow game={game} model={model} />
+            <div className="w-right">
+              <span className="gold-text w-gold">{t('common.gold', { n: game.me.gold })}</span>
+              {move}
+            </div>
           </div>
-          <WidgetNext game={game} model={model} />
-          <WidgetDetails game={game} model={model} />
+          <WidgetMatchRow game={game} model={model} />
         </>
       ) : (
-        <><div className="w-head">{t('app.name')}<div className="spacer" />{move}</div><div className="w-muted">{t('overlay.preview')}</div></>
+        <div className="w-top">
+          <span className="w-brand">{t('app.name')}</span>
+          <span className="w-muted">{t('overlay.preview')}</span>
+          <div className="spacer" />
+          {move}
+        </div>
       )}
-      {hint}
-      {state.moveMode ? <div ref={controls}><WidgetSize scale={update.overlay.scale || 1} /></div> : null}
+      {state.moveMode ? (
+        <div ref={controls} className="w-controls">
+          <div className="w-hint">{t('overlay.moveHint')}</div>
+          <WidgetSize scale={update.overlay.scale || 1} />
+        </div>
+      ) : null}
     </div>
   );
 }

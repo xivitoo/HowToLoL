@@ -65,8 +65,9 @@ function itemInfo(data: GameData, id: number): RawItemInfo | null {
 }
 
 function allDatabaseItems(data: GameData): RawItemInfo[] {
-  const dbObj = data.db as unknown as { items?: Record<string, RawItemInfo> };
-  return dbObj && dbObj.items ? Object.values(dbObj.items) : [];
+  const raw = (data.db as unknown as { items?: RawItemInfo[] | Record<string, RawItemInfo> })?.items;
+  if (!raw) return [];
+  return Array.isArray(raw) ? raw : Object.values(raw);
 }
 
 function collectRecipeIds(data: GameData, itemId: number, out = new Set<number>()): Set<number> {
@@ -81,8 +82,14 @@ function collectRecipeIds(data: GameData, itemId: number, out = new Set<number>(
   return out;
 }
 
-// Computes the remaining gold cost and immediate affordable sub-component for a target item.
-function resolveNextStep(data: GameData, targetId: number, ownedIds: number[], gold: number, existingReasons?: Build['next'] extends infer T ? T extends { reasons?: infer R } ? R : never : never) {
+// Computes the remaining gold cost, direct recipe parts, and immediate affordable sub-component for a target item.
+function resolveNextStep(
+  data: GameData,
+  targetId: number,
+  ownedIds: number[],
+  gold: number,
+  existingReasons?: Build['next'] extends infer T ? T extends { reasons?: infer R } ? R : never : never,
+) {
   const target = itemInfo(data, targetId);
   if (!target) return null;
   const bag = [...ownedIds];
@@ -105,6 +112,15 @@ function resolveNextStep(data: GameData, targetId: number, ownedIds: number[], g
   };
 
   collectMissing(targetId);
+  const partsBag = [...ownedIds];
+  const parts = (target.from || []).map((partId) => {
+    const idx = partsBag.indexOf(partId);
+    if (idx !== -1) {
+      partsBag.splice(idx, 1);
+      return { id: partId, owned: true };
+    }
+    return { id: partId, owned: false };
+  });
   const remainingCost = Math.max(0, target.gold.total - discount);
   const affordableParts = missingParts
     .filter((p) => p.gold.total <= gold)
@@ -114,6 +130,7 @@ function resolveNextStep(data: GameData, targetId: number, ownedIds: number[], g
   return {
     id: targetId,
     cost: remainingCost,
+    parts,
     buy: bestPart ? { id: bestPart.id, cost: bestPart.gold.total } : undefined,
     reasons: existingReasons || [{ key: 'live.adaptedToPurchases' }],
   };

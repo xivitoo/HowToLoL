@@ -1,5 +1,5 @@
-// The widget's main block: the starting items before the first purchase, then the next item
-// with the gold still missing and the main reason for it, or "build done".
+// The widget's primary slot: starting items before the first purchase, or the next item
+// with remaining gold, affordable sub-component alert, and main reason.
 import type { PlayingGame } from '../../../core/live/types.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
 import { ItemIcon, useGameData } from '../../database/index.ts';
@@ -20,8 +20,15 @@ export function WidgetNext({ game, model }: { game: PlayingGame; model: GameBuil
     const cost = startersCost(data, build);
     return (
       <div className={`w-next ${cost <= game.me.gold ? 'afford' : ''}`}>
-        {build.starters.map((s) => <ItemIcon key={s.id} id={s.id} count={s.count} nameOnly />)}
-        <div><div className="gold-text w-next-cost">{t('common.gold', { n: cost })}</div></div>
+        <div className="w-starters">
+          {build.starters.map((s) => <ItemIcon key={s.id} id={s.id} count={s.count} nameOnly />)}
+        </div>
+        <div className="w-next-info">
+          <div className="w-next-head">
+            <span className="w-next-name">{t('live.starters')}</span>
+            <span className={`chip ${cost <= game.me.gold ? 'plus' : ''}`}>{t('common.gold', { n: cost })}</span>
+          </div>
+        </div>
       </div>
     );
   }
@@ -29,15 +36,31 @@ export function WidgetNext({ game, model }: { game: PlayingGame; model: GameBuil
   const it = next ? data.item(next.id) : null;
   if (!next || !it) return <div className="w-muted">{t('live.buildDone')}</div>;
   const missing = next.cost - game.me.gold;
+  const buy = next.buy && next.buy.id !== next.id ? data.item(next.buy.id) : null;
   const why = next.reasons && next.reasons[0];
   return (
     <div className={`w-next ${missing <= 0 ? 'afford' : ''}`}>
       <ItemIcon id={it.id} nameOnly />
-      <div>
-        <div className="w-next-name">{it.name}</div>
-        <div className="gold-text w-next-cost">{t('live.remaining', { n: next.cost })}</div>
-        <span className={`chip ${missing <= 0 ? 'plus' : ''}`}>{missing <= 0 ? t('overlay.canAfford') : t('live.missingGold', { n: missing })}</span>
-        {why ? <div className="w-why">{t(why.key, why.params)}</div> : null}
+      <div className="w-next-info">
+        <div className="w-next-head">
+          <span className="w-next-name">{it.name}</span>
+          <span className={`chip ${missing <= 0 ? 'plus' : ''}`}>
+            {missing <= 0 ? t('overlay.canAfford') : t('live.missingGold', { n: missing })}
+          </span>
+        </div>
+        {buy && next.buy ? (
+          <div className="w-buy-inline">
+            <ItemIcon id={buy.id} nameOnly />
+            <span>{buy.name}</span>
+            <span className="gold-text">{String(next.buy.cost)}</span>
+            <span className="chip plus">{t('overlay.partReady')}</span>
+          </div>
+        ) : (
+          <div className="w-next-sub">
+            <span className="gold-text">{t('live.remaining', { n: next.cost })}</span>
+            {why ? <span className="w-why">· {t(why.key, why.params)}</span> : null}
+          </div>
+        )}
       </div>
     </div>
   );

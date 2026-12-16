@@ -14,6 +14,7 @@ import { WatchList } from './WatchList.tsx';
 interface Props {
   build: Build;
   connected: boolean;
+  inGame?: boolean;
   current?: ClientRunePage | LiveRunePage | null;
   guide?: RuneGuide | null;
 }
@@ -36,16 +37,18 @@ function CurrentPage({ build, current }: { build: Build; current: ClientRunePage
   );
 }
 
-export function RunesPanel({ build, connected, current, guide }: Props) {
+export function RunesPanel({ build, connected, inGame = false, current, guide }: Props) {
   const t = useT();
   const exports = useExports();
   if (!build.runes) return null;
+  const disabled = !connected || inGame;
+  const title = !connected ? t('build.needClient') : (inGame ? t('loadout.needChampSelect') : undefined);
   return (
     <section className="panel build-section">
       <div className="panel-title">
         <h2>{t('loadout.runes')}</h2>
         <div className="spacer" />
-        <button className="btn small primary" disabled={!connected} title={connected ? undefined : t('build.needClient')} onClick={() => { void exports.runes(build); }}>
+        <button className="btn small primary" disabled={disabled} title={title} onClick={() => { void exports.runes(build); }}>
           {t('loadout.exportRunes')}
         </button>
       </div>

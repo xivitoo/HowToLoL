@@ -19,13 +19,16 @@ interface Props {
   guide?: RuneGuide | null;
 }
 
+const IN_GAME_PHASES = new Set(['GameStart', 'InProgress', 'Reconnect']);
+
 export function LoadoutPanels({ build, inChampSelect, current = null, parts = ['runes', 'spells', 'skills'], guide = null }: Props) {
   const client = useStore(useService(ClientService).store);
   const connected = client.lcu.connected;
+  const inGame = connected && IN_GAME_PHASES.has(client.phase);
   const champSelect = inChampSelect ?? (connected && !!client.draft);
   return (
     <div className="loadout">
-      {parts.includes('runes') ? <RunesPanel build={build} connected={connected} current={current ? current.runes : undefined} guide={guide} /> : null}
+      {parts.includes('runes') ? <RunesPanel build={build} connected={connected} inGame={inGame} current={current ? current.runes : undefined} guide={guide} /> : null}
       <div className="loadout-side">
         {parts.includes('spells') ? <SpellsPanel build={build} inChampSelect={champSelect} current={current ? current.spells : undefined} /> : null}
         {parts.includes('skills') ? <SkillsPanel build={build} /> : null}

@@ -1,53 +1,88 @@
-/* In-game overlay widget: compact, transparent window over the game. */
+/* In-game overlay widget: compact horizontal HUD bar over the game. */
 html, body.overlay-body { background: transparent !important; background-image: none !important; overflow: hidden; }
 body.overlay-body { display: block; padding: 6px; }
 
 .widget {
-  display: grid; gap: 8px; padding: 10px 12px; border-radius: 6px;
-  background: rgba(1, 10, 19, 0.86); border: 1px solid rgba(200, 170, 110, 0.55);
+  display: flex; flex-direction: column; gap: 6px; padding: 7px 10px; border-radius: 6px;
+  background: rgba(1, 10, 19, 0.88); border: 1px solid rgba(200, 170, 110, 0.55);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55); transition: opacity 0.2s;
 }
 .widget.move { border: 1px dashed var(--teal); cursor: move; user-select: none; }
-.w-size { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); cursor: default; }
-.w-size input { flex: 1; min-width: 0; margin: 0; accent-color: var(--gold); cursor: pointer; }
 
-.w-head { display: flex; align-items: center; gap: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold); }
-.w-head .spacer { flex: 1; }
+/* Top row: next item + build strip + next skill + current gold & move button */
+.w-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.w-top .spacer { flex: 1; }
+.w-brand { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold); }
+
+.w-right { display: flex; align-items: center; gap: 7px; margin-left: auto; flex: none; }
+.w-gold { font-size: 13px; font-weight: 700; white-space: nowrap; }
 .w-move {
-  display: grid; place-items: center; width: 22px; height: 22px; margin: -3px -4px -3px 0; border-radius: 4px;
-  font-size: 15px; color: var(--muted); border: 1px solid rgba(200, 170, 110, 0.35); cursor: pointer;
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; flex: none;
+  font-size: 14px; color: var(--muted); border: 1px solid rgba(200, 170, 110, 0.35); cursor: pointer;
 }
 .w-move.on { color: var(--teal); border-color: var(--teal); }
-.w-head .gold-text { font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; }
 
-.w-next { display: flex; gap: 10px; align-items: center; }
-.w-next .item-icon { width: 48px; height: 48px; border-width: 2px; }
-.w-next.afford .item-icon { border-color: var(--green); box-shadow: 0 0 12px rgba(63, 178, 127, 0.7); }
-.w-next-name { color: var(--gold-hi); font-weight: 700; font-size: 14px; line-height: 1.2; }
-.w-next-cost { font-size: 12px; }
-.w-next .chip { margin-top: 3px; font-size: 11px; }
-.w-why { margin-top: 3px; font-size: 11px; line-height: 1.25; color: var(--teal); }
+/* Next item block */
+.w-next { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.w-next > .item-icon { width: 38px; height: 38px; border-width: 2px; flex: none; }
+.w-next.afford > .item-icon { border-color: var(--green); box-shadow: 0 0 10px rgba(63, 178, 127, 0.7); }
+.w-starters { display: flex; align-items: center; gap: 4px; flex: none; }
+.w-starters .item-icon { width: 32px; height: 32px; }
+.w-next-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.w-next-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.w-next-name { color: var(--gold-hi); font-weight: 700; font-size: 13px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-next-head .chip { font-size: 10px; padding: 1px 5px; flex: none; }
+.w-next-sub { display: flex; align-items: center; gap: 5px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-why { color: var(--teal); overflow: hidden; text-overflow: ellipsis; }
 
-.w-strip { display: flex; flex-wrap: wrap; gap: 4px; }
-.w-strip .item-icon { width: 30px; height: 30px; }
-.w-strip .owned .item-icon { border-color: var(--green); opacity: 0.55; }
+.w-buy-inline {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 11px;
+  padding: 1px 6px 1px 3px; border-radius: 4px;
+  border: 1px solid rgba(63, 178, 127, 0.55); background: rgba(63, 178, 127, 0.14);
+  white-space: nowrap; max-width: 100%;
+}
+.w-buy-inline .item-icon { width: 18px; height: 18px; flex: none; }
+.w-buy-inline span:nth-child(2) { color: var(--gold-hi); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.w-buy-inline .chip { font-size: 9px; padding: 0 4px; }
 
-.w-skill { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text); }
-.w-skill .skill-key { position: relative; flex: none; width: 28px; height: 28px; border: 1px solid var(--gold-dim); }
+/* Build strip & next skill */
+.w-build-cluster { display: flex; align-items: center; gap: 8px; flex: none; }
+.w-strip { display: flex; flex-wrap: nowrap; gap: 3px; }
+.w-strip .item-icon { width: 26px; height: 26px; }
+.w-strip .owned .item-icon { border-color: var(--green); opacity: 0.52; }
+
+.w-skill {
+  display: flex; align-items: center; gap: 6px; padding: 2px 7px 2px 3px;
+  border-radius: 4px; border: 1px solid rgba(200, 170, 110, 0.28);
+  background: rgba(9, 20, 40, 0.72);
+}
+.w-skill .skill-key { position: relative; flex: none; width: 24px; height: 24px; border: 1px solid var(--gold-dim); }
 .w-skill .skill-key img { width: 100%; height: 100%; }
-.w-skill .skill-key span { position: absolute; right: -4px; bottom: -4px; width: 15px; height: 15px; display: grid; place-items: center; font-size: 9px; font-weight: 700; background: var(--bg-0); border: 1px solid var(--gold-dim); color: var(--gold-hi); }
-.w-skill strong { color: var(--gold-hi); }
+.w-skill .skill-key span {
+  position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px;
+  display: grid; place-items: center; font-size: 8px; font-weight: 700;
+  background: var(--bg-0); border: 1px solid var(--gold-dim); color: var(--gold-hi);
+}
+.w-skill-meta { display: flex; flex-direction: column; line-height: 1.15; max-width: 78px; }
+.w-skill-lvl { font-size: 9px; color: var(--muted); white-space: nowrap; }
+.w-skill-meta strong { font-size: 11px; color: var(--gold-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.w-objectives { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+/* Bottom row: objective timers + lane opponent & summoner cooldowns */
+.w-match {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 5px; border-top: 1px solid rgba(200, 170, 110, 0.18);
+  min-width: 0;
+}
+.w-objectives { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; min-width: 0; }
 .w-obj-pill {
-  display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px;
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px;
   border-radius: 4px; border: 1px solid rgba(200, 170, 110, 0.3);
-  background: rgba(9, 20, 40, 0.78); font-size: 11px;
-  font-variant-numeric: tabular-nums; cursor: help;
+  background: rgba(9, 20, 40, 0.78); font-size: 10.5px;
+  font-variant-numeric: tabular-nums; cursor: help; white-space: nowrap;
 }
 .w-obj-name { color: var(--muted); }
 .w-obj-pill strong { color: var(--gold-hi); font-weight: 700; }
-.w-obj-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.w-obj-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
 .w-obj-pill.up { border-color: rgba(63, 178, 127, 0.55); background: rgba(63, 178, 127, 0.12); }
 .w-obj-pill.up strong { color: var(--green); }
 .w-obj-pill.soon {
@@ -60,26 +95,37 @@ body.overlay-body { display: block; padding: 6px; }
   to { box-shadow: 0 0 8px 1px rgba(200, 170, 110, 0.5); }
 }
 
-.w-opp { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11px; color: var(--muted); }
-.w-opp .item-icon { width: 22px; height: 22px; }
+.w-opp-group { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+.w-opp { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.w-opp-name { color: var(--text); font-weight: 600; max-width: 76px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-opp-items { display: flex; align-items: center; gap: 2px; }
+.w-opp .item-icon { width: 20px; height: 20px; }
 
-.w-opp-spells { display: flex; align-items: center; gap: 6px; }
+.w-opp-spells { display: flex; align-items: center; gap: 4px; flex: none; }
 .w-spell-btn, .w-cosmic-btn {
-  display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px 2px 3px;
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px 1px 2px;
   border-radius: 4px; border: 1px solid rgba(200, 170, 110, 0.38);
   background: rgba(9, 20, 40, 0.82); color: var(--gold-hi);
-  font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+  font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+  white-space: nowrap;
 }
 .w-spell-btn:hover, .w-cosmic-btn:hover { border-color: var(--gold); }
-.w-spell-btn img { width: 20px; height: 20px; border-radius: 2px; }
+.w-spell-btn img { width: 18px; height: 18px; border-radius: 2px; }
 .w-spell-btn.on-cd { border-color: rgba(232, 64, 87, 0.65); background: rgba(232, 64, 87, 0.16); color: #ff8a9b; }
 .w-spell-btn.on-cd img { opacity: 0.45; filter: grayscale(0.4); }
-.w-cosmic-btn { margin-left: auto; color: var(--muted); border-color: rgba(200, 170, 110, 0.25); }
-.w-cosmic-btn img { width: 18px; height: 18px; border-radius: 50%; opacity: 0.65; }
+.w-cosmic-btn { color: var(--muted); border-color: rgba(200, 170, 110, 0.25); }
+.w-cosmic-btn img { width: 16px; height: 16px; border-radius: 50%; opacity: 0.65; }
 .w-cosmic-btn.active { border-color: var(--teal); background: rgba(10, 200, 185, 0.16); color: var(--teal); }
 .w-cosmic-btn.active img { opacity: 1; }
 
-.w-hint { font-size: 11px; color: var(--teal); text-align: center; }
+/* Move mode controls bar */
+.w-controls {
+  display: flex; align-items: center; gap: 12px;
+  padding-top: 5px; border-top: 1px dashed rgba(10, 200, 185, 0.35);
+}
+.w-hint { font-size: 10.5px; color: var(--teal); white-space: nowrap; }
+.w-size { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 11px; color: var(--muted); cursor: default; }
+.w-size input { flex: 1; min-width: 80px; margin: 0; accent-color: var(--gold); cursor: pointer; }
 .w-muted { font-size: 12px; color: var(--muted); }
 
 /* Next purchase just became affordable */
@@ -89,13 +135,10 @@ body.overlay-body { display: block; padding: 6px; }
   100% { box-shadow: 0 0 0 14px rgba(63, 178, 127, 0), 0 6px 24px rgba(0, 0, 0, 0.55); }
 }
 
-.w-buy { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 6px; border: 1px solid rgba(63, 178, 127, 0.5); border-radius: 4px; background: rgba(63, 178, 127, 0.1); }
-.w-buy .item-icon { width: 26px; height: 26px; }
-.w-buy strong { color: var(--gold-hi); }
-
 /* Item name on hover: compact, the window is only as big as the widget */
-.overlay-body .tooltip { max-width: 220px; padding: 4px 8px; font-size: 12px; }
+.overlay-body .tooltip { max-width: 240px; padding: 4px 8px; font-size: 12px; }
 .tt-name { color: var(--gold-hi); font-weight: 700; white-space: nowrap; }
+
 /* Persistent optimal buy state */
 .widget.ready-full {
   border-color: var(--green);
@@ -103,12 +146,4 @@ body.overlay-body { display: block; padding: 6px; }
 }
 .widget.ready-part {
   border-color: rgba(10, 200, 185, 0.75);
-}
-.w-buy.ready {
-  border-color: var(--green);
-  background: rgba(63, 178, 127, 0.16);
-}
-.w-buy .chip {
-  margin-left: auto;
-  font-size: 10px;
 }

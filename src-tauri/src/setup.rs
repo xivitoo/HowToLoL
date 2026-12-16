@@ -34,8 +34,16 @@ pub fn setup(app: &mut App) -> Result<()> {
     app.manage(LcuConnection::new()?);
     app.manage(LiveClient::new()?);
     app.manage(Overlay::default());
-    main_window::create(&handle, &webview)?;
-    overlay::create(&handle, &webview)?;
+    if let Err(e) = main_window::create(&handle, &webview) {
+        fatal::show(&format!(
+            "HowToLoL could not open its main window:\n{e}\n\n\
+             Install Microsoft Edge WebView2 Runtime and check that Windows Defender is not blocking HowToLoL."
+        ));
+        std::process::exit(1);
+    }
+    if let Err(e) = overlay::create(&handle, &webview) {
+        eprintln!("[overlay] disabled: {e}");
+    }
     tracker::spawn(handle);
     Ok(())
 }

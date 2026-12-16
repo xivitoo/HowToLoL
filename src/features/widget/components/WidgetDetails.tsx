@@ -1,11 +1,11 @@
-// The widget's lower rows: what to buy right now, the buy order, the next skill, neutral
-// objective respawn timers, and the lane opponent with their items and summoner cooldowns.
+// The widget's horizontal build strip, next skill badge, neutral objective timers,
+// and lane opponent items + summoner cooldowns.
 import type { LivePlayer, PlayingGame } from '../../../core/live/types.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
 import { useTooltip } from '../../../shared/ui/overlays/useTooltip.ts';
 import { RankPair } from '../../../shared/ui/RankBadge.tsx';
 import { ChampIcon, ItemIcon, useGameData } from '../../database/index.ts';
-import { bought, needsStarters, nextSkill, type GameBuild } from '../../liveGame/index.ts';
+import { bought, nextSkill, type GameBuild } from '../../liveGame/index.ts';
 import {
   baseSpellCooldown,
   COSMIC_INSIGHT_ID,
@@ -41,16 +41,6 @@ function ObjectivePill({ item }: { item: ObjectiveTimerItem }) {
       <span className="w-obj-name">{t(item.labelKey)}</span>
       <strong>{isUp ? t('overlay.objUp') : formatObjectiveTime(item.remaining)}</strong>
     </span>
-  );
-}
-
-function ObjectiveTimersRow({ game }: { game: PlayingGame }) {
-  const objectives = useObjectiveTimers(game);
-  if (!objectives.length) return null;
-  return (
-    <div className="w-objectives">
-      {objectives.map((item) => <ObjectivePill key={item.id} item={item} />)}
-    </div>
   );
 }
 
@@ -149,46 +139,67 @@ function OpponentSpellsRow({ opp, gameTime }: { opp: LivePlayer; gameTime: numbe
   );
 }
 
-export function WidgetDetails({ game, model }: { game: PlayingGame; model: GameBuild }) {
+export function WidgetBuildRow({ game, model }: { game: PlayingGame; model: GameBuild }) {
   const t = useT();
   const data = useGameData();
-  const { build, opp, fullIds } = model;
+  const { build, fullIds } = model;
   const owned = new Set(model.owned);
-  const next = build.next;
-  const buy = !needsStarters(data, game) && next && next.buy && next.buy.id !== next.id ? data.item(next.buy.id) : null;
   const skill = nextSkill(build, game);
   const champ = data.champ(game.me.championId);
   const spell = skill && champ ? (skill.key === 'R' ? champ.spells[3] : champ.spells.find((s) => s.key === skill.key)) : null;
+
   return (
-    <>
-      {buy && next && next.buy ? (
-        <div className="w-buy ready">
-          <span>{t('live.buyNow')}</span>
-          <ItemIcon id={buy.id} nameOnly />
-          <strong>{buy.name}</strong>
-          <span className="gold-text">{String(next.buy.cost)}</span>
-          <span className="chip plus">{t('overlay.partReady')}</span>
-        </div>
-      ) : null}
-      <div className="w-strip">{fullIds.map((id, i) => <div key={`${id}-${i}`} className={owned.has(id) ? 'owned' : ''}><ItemIcon id={id} nameOnly /></div>)}</div>
+    <div className="w-build-cluster">
+      <div className="w-strip">
+        {fullIds.map((id, i) => (
+          <div key={`${id}-${i}`} className={owned.has(id) ? 'owned' : ''}>
+            <ItemIcon id={id} nameOnly />
+          </div>
+        ))}
+      </div>
       {skill && champ ? (
-        <div className="w-skill">
-          <div className="skill-key">{spell ? <img src={data.asset(spell.icon)} alt={skill.key} /> : null}<span>{skill.key}</span></div>
-          <span>{t('overlay.nextSkill', { level: skill.level })} <strong>{spell ? `${skill.key} — ${spell.name}` : skill.key}</strong></span>
+        <div className="w-skill" title={spell ? `${skill.key} — ${spell.name}` : skill.key}>
+          <div className="skill-key">
+            {spell ? <img src={data.asset(spell.icon)} alt={skill.key} /> : null}
+            <span>{skill.key}</span>
+          </div>
+          <div className="w-skill-meta">
+            <span className="w-skill-lvl">{t('overlay.nextSkill', { level: skill.level })}</span>
+            <strong>{spell ? spell.name : skill.key}</strong>
+          </div>
         </div>
       ) : null}
-      <ObjectiveTimersRow game={game} />
+    </div>
+  );
+}
+
+export function WidgetMatchRow({ game, model }: { game: PlayingGame; model: GameBuild }) {
+  const data = useGameData();
+  const { opp } = model;
+  const objectives = useObjectiveTimers(game);
+
+  if (!objectives.length && !opp) return null;
+
+  return (
+    <div className="w-match">
+      {objectives.length ? (
+        <div className="w-objectives">
+          {objectives.map((item) => <ObjectivePill key={item.id} item={item} />)}
+        </div>
+      ) : null}
       {opp ? (
-        <>
+        <div className="w-opp-group">
           <div className="w-opp">
             <ChampIcon id={opp.championId} size="xs" />
-            <span>{data.champName(opp.championId)}</span>
+            <span className="w-opp-name">{data.champName(opp.championId)}</span>
             <RankPair ranks={opp.ranks} fallback={opp.rank} compact />
-            {bought(data, opp.items).map((id, i) => <ItemIcon key={`${id}-${i}`} id={id} nameOnly />)}
+            <div className="w-opp-items">
+              {bought(data, opp.items).map((id, i) => <ItemIcon key={`${id}-${i}`} id={id} nameOnly />)}
+            </div>
           </div>
           <OpponentSpellsRow opp={opp} gameTime={game.gameTime} />
-        </>
+        </div>
       ) : null}
-    </>
+    </div>
   );
 }

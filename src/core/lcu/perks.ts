@@ -11,18 +11,27 @@ const FLASH = 4;
 
 export type ExportResult = { status: 'ok' | 'noSlot' };
 
+function isNonSlotError(err: unknown, pages: RawJson[]): boolean {
+  if (!pages.some((p) => p.isEditable)) return true;
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /invalid|perk|style|in.?game|locked|forbidden|403|not allowed/i.test(msg);
+}
+
 export async function exportRunePage(
   lcu: Lcu,
   runes: RunePage,
   name: string,
   { overwriteCurrent = false, reuseAppPage = false } = {},
 ): Promise<ExportResult> {
-  const pages: RawJson[] = await lcu.get('/lol-perks/v1/pages');
+  if (!runes || !Array.isArray(runes.selectedPerkIds) || runes.selectedPerkIds.length !== 9) {
+    throw new Error('Invalid rune page');
+  }
+  const pages: RawJson[] = (await lcu.get('/lol-perks/v1/pages')) || [];
   const body = {
     name: `${PAGE_PREFIX}: ${name}`.slice(0, 25),
-    primaryStyleId: runes.primaryStyleId,
-    subStyleId: runes.subStyleId,
-    selectedPerkIds: runes.selectedPerkIds,
+    primaryStyleId: Number(runes.primaryStyleId),
+    subStyleId: Number(runes.subStyleId),
+    selectedPerkIds: runes.selectedPerkIds.map(Number),
     current: true,
   };
   const ensureCurrent = async (created: RawJson) => {
@@ -32,7 +41,7 @@ export async function exportRunePage(
   };
   if (reuseAppPage) {
     const existingApp = pages.find(
-      (p) => p.isEditable && p.isDeletable && typeof p.name === 'string' && p.name.startsWith(`${PAGE_PREFIX}:`),
+      (p) => p.isEditable && p.isDeletable !== false && typeof p.name === 'string' && p.name.startsWith(`${PAGE_PREFIX}:`),
     );
     if (existingApp) {
       await lcu.request('DELETE', `/lol-perks/v1/pages/${existingApp.id}`);
@@ -46,8 +55,9 @@ export async function exportRunePage(
     await ensureCurrent(created);
     return { status: 'ok' };
   } catch (err) {
+    if (isNonSlotError(err, pages)) throw err;
     if (!overwriteCurrent) return { status: 'noSlot' };
-    const current = pages.find((p) => p.current && p.isEditable) || pages.find((p) => p.isEditable && p.isDeletable);
+    const current = pages.find((p) => p.current && p.isEditable) || pages.find((p) => p.isEditable && p.isDeletable !== false);
     if (!current) throw err;
     await lcu.request('DELETE', `/lol-perks/v1/pages/${current.id}`);
     const created = await lcu.request('POST', '/lol-perks/v1/pages', body);

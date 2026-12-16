@@ -62,7 +62,9 @@ function blendRunes(
     .map((r) => {
       const sameKeystone = r.selectedPerkIds[0] === algoRunes.selectedPerkIds[0];
       const sameTrees = r.primaryStyleId === algoRunes.primaryStyleId && r.subStyleId === algoRunes.subStyleId;
-      const algoAffinity = sameKeystone && sameTrees ? 0.95 : (sameKeystone ? 0.85 : (r.primaryStyleId === algoRunes.primaryStyleId ? 0.55 : 0.3));
+      const algoAffinity = sameKeystone && sameTrees
+        ? 1.0
+        : (sameKeystone ? 0.85 : (r.subStyleId === algoRunes.subStyleId ? 0.65 : (r.primaryStyleId === algoRunes.primaryStyleId ? 0.55 : 0.3)));
       const mScore = metaRuneScore(r, metaRole.games, metaRole.winRate);
       return { r, score: ALGO_WEIGHT * algoAffinity + META_WEIGHT * mScore };
     })
@@ -81,6 +83,12 @@ function blendRunes(
 
   const best = valid[0].r;
   const perks = [...best.selectedPerkIds];
+  // Keep matchup-adapted stat shards (offensive/flex/defensive) from the algorithmic tune.
+  if (algoRunes.selectedPerkIds.length === 9 && perks.length === 9) {
+    perks[6] = algoRunes.selectedPerkIds[6];
+    perks[7] = algoRunes.selectedPerkIds[7];
+    perks[8] = algoRunes.selectedPerkIds[8];
+  }
   const reasons = [...algoReasons];
   if (!reasons.includes('reason.metaCore')) reasons.unshift('reason.metaCore');
 
@@ -111,6 +119,7 @@ function blendSpells(
   const byId = Object.fromEntries(db.summoners.map((s) => [s.id, s]));
   const smiteId = db.summoners.find((s) => s.key === 'SummonerSmite')?.id ?? null;
   const algoPairKey = [...algoIds].sort((a, b) => a - b).join(',');
+  const isSituationalSpell = algoReason !== 'loadout.spellsDefault';
 
   const valid = metaRole.spells.filter((s: MetaSpellStat) => {
     if (s.games < 3 || s.ids.length !== 2 || s.ids[0] === s.ids[1]) return false;
@@ -126,11 +135,14 @@ function blendSpells(
     const bayes = bayesianWinRate(s.wins, s.games, metaRole.winRate || 0.5, 8);
     const share = Math.min(1, s.games / Math.max(1, metaRole.games * 0.5));
     const mScore = 0.45 + 0.4 * share + Math.max(-0.1, Math.min(0.2, (bayes - (metaRole.winRate || 0.5)) * 2));
-    const aScore = matchesAlgo ? 1.0 : 0.3;
+    const aScore = matchesAlgo ? (isSituationalSpell ? 1.35 : 1.0) : 0.3;
     return { s, matchesAlgo, score: ALGO_WEIGHT * aScore + META_WEIGHT * mScore };
   }).sort((a, b) => b.score - a.score);
 
   const chosen = scored[0];
+  if (isSituationalSpell && !chosen.matchesAlgo && chosen.score < 0.72) {
+    return { ids: algoIds, reason: algoReason };
+  }
   const ordered = chosen.s.ids.includes(FLASH_ID)
     ? [FLASH_ID, ...chosen.s.ids.filter((id) => id !== FLASH_ID)]
     : [...chosen.s.ids];

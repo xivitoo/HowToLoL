@@ -1,7 +1,7 @@
 // Starting items and boots for a build class, optionally guided by high-elo meta stats.
 import type { Champion, Db, Item, MetaRoleBuild } from '../../data/types.ts';
 import type { Build, BuildClass, Threats } from '../types.ts';
-import { ALGO_WEIGHT, bayesianWinRate, META_MIN_GAMES, META_WEIGHT, metaBootValue } from './itemScoring.ts';
+import { bayesianWinRate, blendMetaScore, META_MIN_GAMES, metaBootValue } from './itemScoring.ts';
 
 const MAGES: BuildClass[] = ['mage-burst', 'mage-battle', 'mage-artillery', 'enchanter'];
 
@@ -42,7 +42,8 @@ export function pickStarters(
   metaRole: MetaRoleBuild | null = null,
 ): Build['starters'] {
   const potion = db.items.filter((i) => i.nameEn === 'Health Potion').sort((a, b) => a.id - b.id)[0];
-  if (metaRole && metaRole.games >= META_MIN_GAMES && metaRole.starters.length) {
+  const rangedPokeMatchup = cls === 'bruiser' && laner?.attackType === 'RANGED' && role !== 'JUNGLE' && role !== 'SUPPORT';
+  if (!rangedPokeMatchup && metaRole && metaRole.games >= META_MIN_GAMES && metaRole.starters.length) {
     const prior = metaRole.winRate || 0.5;
     const valid = metaRole.starters
       .map((s) => ({ stat: s, ids: validMetaStarterIds(db, s.ids, role) }))
@@ -101,8 +102,8 @@ export function pickBoots(
       if (b.nameEn === algoName) algoScore = defensiveOverride ? 8.5 : 5.0;
       else if (b.nameEn === "Mercury's Treads" && (t.cc >= 1.5 || t.ap >= 0.5)) algoScore = 3.2;
       else if (b.nameEn === 'Plated Steelcaps' && t.ad >= 0.55) algoScore = 3.2;
-      const metaVal = metaById.get(b.id) ?? 0;
-      const score = ALGO_WEIGHT * algoScore + META_WEIGHT * metaVal;
+      const metaVal = metaById.get(b.id) ?? null;
+      const score = blendMetaScore(algoScore, metaVal);
       if (score > bestScore) {
         best = b;
         bestScore = score;
