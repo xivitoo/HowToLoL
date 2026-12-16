@@ -107,7 +107,7 @@ function buildWidgetPayload(data: GameData, game: PlayingGame, model: GameBuild)
       .filter((x): x is WidgetOppInfo['spells'][number] => !!x);
     resolvedOpp = {
       name: opp.name,
-      championId: opp.championId,
+      championId: opp.championId || '',
       champName: oppChamp ? oppChamp.name : opp.championId || '?',
       champIconUrl: oppChamp ? data.asset(oppChamp.icon) : '',
       ranks: primaryRank,
