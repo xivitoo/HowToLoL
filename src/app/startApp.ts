@@ -87,8 +87,8 @@ export async function startApp(): Promise<StartedApp> {
   setupAutoDraft({ client, database, settings, manual: champSelect, i18n, toast });
   setupAutoLoadout({ client, builds, exports: exporter, database, settings, manual: champSelect, i18n, toast });
 
-  navigator.store.subscribe((route) => {
-    if (route.name !== 'settings' && overlay.store.get().preview) overlay.setPreview(false);
+  navigator.store.subscribe(() => {
+    if (navigator.current.name !== 'settings' && overlay.store.get().preview) overlay.setPreview(false);
   });
   client.onPhase((phase) => {
     if (phase === 'None' || phase === 'Lobby') syncedItemSetKey = '';
