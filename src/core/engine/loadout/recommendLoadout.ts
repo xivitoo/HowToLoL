@@ -134,8 +134,10 @@ function blendSpells(
     const matchesAlgo = pairKey === algoPairKey;
     const bayes = bayesianWinRate(s.wins, s.games, metaRole.winRate || 0.5, 8);
     const share = Math.min(1, s.games / Math.max(1, metaRole.games * 0.5));
-    const mScore = 0.45 + 0.4 * share + Math.max(-0.1, Math.min(0.2, (bayes - (metaRole.winRate || 0.5)) * 2));
-    const aScore = matchesAlgo ? (isSituationalSpell ? 1.35 : 1.0) : 0.3;
+    const mScore = 0.15 + 0.75 * share + Math.max(-0.1, Math.min(0.2, (bayes - (metaRole.winRate || 0.5)) * 2));
+    const aScore = isSituationalSpell
+      ? (matchesAlgo ? 1.35 : 0.25)
+      : (matchesAlgo ? 0.75 : 0.35);
     return { s, matchesAlgo, score: ALGO_WEIGHT * aScore + META_WEIGHT * mScore };
   }).sort((a, b) => b.score - a.score);
 

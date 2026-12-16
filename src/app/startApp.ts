@@ -37,14 +37,21 @@ export async function startApp(): Promise<StartedApp> {
   await settings.load();
   const { language, leagueDir, alwaysOnTop } = settings.value;
   i18n.setLanguage(language);
-  await database.load(language);
+  try {
+    await database.load(language);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(`Database failed to load (${language}): ${detail}`);
+  }
   void database.refreshMetaBuilds().then((updated) => {
     if (updated && client.phase !== 'InProgress') overlay.reload();
   });
   void database.autoUpdate().then((updated) => {
     if (updated && client.phase !== 'InProgress') overlay.reload();
   });
-  await account.restoreLastPlayed();
+  try {
+    await account.restoreLastPlayed();
+  } catch { /* fresh install or unreadable history */ }
 
   // Automatically syncs the adapted Item Set into the LoL client shop at match start, on lane-swap, or when build adapts.
   let syncedItemSetKey = '';
@@ -83,11 +90,20 @@ export async function startApp(): Promise<StartedApp> {
   });
 
   champSelect.init();
-  await overlay.init();
+  try {
+    await overlay.init();
+  } catch (err) {
+    console.warn('[overlay] init failed:', err);
+  }
   r.get(AppUpdateService).start();
   client.start(leagueDir);
   if (dev.live) r.get(LiveGameService).start();
-  if (alwaysOnTop) await mainWindow.setAlwaysOnTop(true);
-  const version = await new UpdaterAdapter().appVersion();
+  if (alwaysOnTop) {
+    try { await mainWindow.setAlwaysOnTop(true); } catch { /* ignore */ }
+  }
+  let version = '0.0.0';
+  try {
+    version = await new UpdaterAdapter().appVersion();
+  } catch { /* ignore */ }
   return { registry: r, version };
 }
