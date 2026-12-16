@@ -4,6 +4,7 @@
 import { devOptions, mainWindow, UpdaterAdapter } from '../platform/index.ts';
 import type { ServiceRegistry } from '../shared/hooks/services.tsx';
 import { I18nService } from '../shared/i18n/I18nService.ts';
+import { Navigator } from '../shared/lib/Navigator.ts';
 import { ToastController } from '../shared/ui/overlays/ToastController.ts';
 import { AccountService } from '../features/account/index.ts';
 import { AppUpdateService } from '../features/appUpdate/index.ts';
@@ -27,6 +28,7 @@ export async function startApp(): Promise<StartedApp> {
   const r = createServices(dev);
   const settings = r.get(SettingsService);
   const i18n = r.get(I18nService);
+  const navigator = r.get(Navigator);
   const database = r.get(DatabaseService);
   const client = r.get(ClientService);
   const account = r.get(AccountService);
@@ -85,7 +87,13 @@ export async function startApp(): Promise<StartedApp> {
   setupAutoDraft({ client, database, settings, manual: champSelect, i18n, toast });
   setupAutoLoadout({ client, builds, exports: exporter, database, settings, manual: champSelect, i18n, toast });
 
-  client.onPhase((phase) => { if (phase === 'None' || phase === 'Lobby') syncedItemSetKey = ''; });
+  navigator.store.subscribe((route) => {
+    if (route.name !== 'settings' && overlay.store.get().preview) overlay.setPreview(false);
+  });
+  client.onPhase((phase) => {
+    if (phase === 'None' || phase === 'Lobby') syncedItemSetKey = '';
+    if (!client.connected && overlay.store.get().preview) overlay.setPreview(false);
+  });
   client.onConnected(() => { void account.loadAccount(); });
   settings.onChange((patch, next) => {
     if ('alwaysOnTop' in patch) void mainWindow.setAlwaysOnTop(!!next.alwaysOnTop);

@@ -237,7 +237,10 @@ export class OverlayService {
     const s = this.store.get();
     if (!s.gameActive && !s.preview && !s.moveMode) return;
     const moveMode = !s.moveMode;
-    this.store.set({ moveMode, ...(moveMode ? { userHidden: false } : {}) });
+    this.store.set({
+      moveMode,
+      ...(moveMode ? { userHidden: false } : !s.gameActive ? { preview: false } : {}),
+    });
     this.update();
   }
 
