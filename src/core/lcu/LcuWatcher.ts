@@ -46,6 +46,12 @@ function sameRunePage(a: ClientRunePage | null, b: ClientRunePage | null): boole
   return a.selectedPerkIds.every((id, i) => id === b.selectedPerkIds[i]);
 }
 
+function sameDraft(a: Draft | null, b: Draft | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 function unrefTimer(timer: ReturnType<typeof setTimeout>) {
   if (timer && typeof timer === 'object' && 'unref' in timer && typeof timer.unref === 'function') {
     timer.unref();
@@ -293,6 +299,7 @@ export class LcuWatcher {
   }
 
   private setDraft(draft: Draft | null) {
+    if (draft && sameDraft(this.draft, draft)) return;
     this.draft = draft;
     if (!draft) {
       this.runePage = null;
@@ -307,4 +314,4 @@ export class LcuWatcher {
   snapshot() {
     return { status: this.status, phase: this.phase, mode: this.mode, draft: this.draft, roster: this.roster };
   }
-}
+}g
