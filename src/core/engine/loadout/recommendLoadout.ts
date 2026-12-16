@@ -18,6 +18,7 @@ export interface LoadoutRequest {
 
 const FLASH_ID = 4;
 const TENACITY_SHARD = 5013;
+const SITUATIONAL_SPELL_REASONS = new Set(['loadout.cleanse', 'loadout.exhaust', 'loadout.barrier']);
 
 function isValidRunePage(db: Db, page: RunePage): boolean {
   if (page.selectedPerkIds.length !== 9 || page.primaryStyleId === page.subStyleId) return false;
@@ -119,7 +120,7 @@ function blendSpells(
   const byId = Object.fromEntries(db.summoners.map((s) => [s.id, s]));
   const smiteId = db.summoners.find((s) => s.key === 'SummonerSmite')?.id ?? null;
   const algoPairKey = [...algoIds].sort((a, b) => a - b).join(',');
-  const isSituationalSpell = algoReason !== 'loadout.spellsDefault';
+  const isSituationalSpell = SITUATIONAL_SPELL_REASONS.has(algoReason);
 
   const valid = metaRole.spells.filter((s: MetaSpellStat) => {
     if (s.games < 3 || s.ids.length !== 2 || s.ids[0] === s.ids[1]) return false;
