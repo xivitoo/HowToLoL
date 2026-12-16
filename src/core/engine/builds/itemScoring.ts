@@ -1,6 +1,6 @@
 // How much an item is worth to an item style (a build class or a narrower style): gold value of its stats under the class
 // weights, a bonus for proven core items, and situational value against the enemy threats.
-import type { Champion, Db, Item, MetaBootStat, MetaItemStat, MetaRoleBuild, Role } from '../../data/types.ts';
+import type { BuildMode, Champion, Db, Item, MetaBootStat, MetaItemStat, MetaRoleBuild } from '../../data/types.ts';
 import type { ItemStyle, Threats } from '../types.ts';
 import { effectScale } from './itemEffects.ts';
 
@@ -8,19 +8,30 @@ export const META_MIN_GAMES = 20;
 export const META_WEIGHT = 0.6;
 export const ALGO_WEIGHT = 0.4;
 
+export function toMajorMinorPatch(version: string | null | undefined): string | null {
+  if (!version) return null;
+  const parts = version.split('.');
+  return parts.length >= 2 ? `${parts[0]}.${parts[1]}` : version;
+}
+
+export function isMetaPatchFallback(db: Db): boolean {
+  const dbPatch = toMajorMinorPatch(db.meta?.version);
+  const metaPatch = toMajorMinorPatch(db.metaBuilds?.patch);
+  return Boolean(dbPatch && metaPatch && dbPatch !== metaPatch);
+}
+
 export function bayesianWinRate(wins: number, games: number, prior = 0.5, weight = 10): number {
   if (games <= 0) return prior;
   return (wins + weight * prior) / (games + weight);
 }
 
-export function getMetaRoleBuild(db: Db, championId: string, role: Role | string | null | undefined): MetaRoleBuild | null {
+export function getMetaRoleBuild(db: Db, championId: string, role: BuildMode | string | null | undefined): MetaRoleBuild | null {
   const byRole = db.metaBuilds?.champions?.[championId];
   if (!byRole || !role) return null;
-  const entry = byRole[role as Role];
+  const entry = byRole[role as BuildMode];
   return entry && entry.games >= META_MIN_GAMES ? entry : null;
 }
 
-// Converts an empirical meta item stat into the same magnitude scale (~0..7.5) as algorithmic item scores.
 export function metaItemValue(stat: MetaItemStat, roleWinRate: number): number {
   const prior = roleWinRate > 0 && roleWinRate < 1 ? roleWinRate : 0.5;
   const bayesWr = bayesianWinRate(stat.wins, stat.games, prior, 10);
@@ -29,7 +40,6 @@ export function metaItemValue(stat: MetaItemStat, roleWinRate: number): number {
   return 2.6 + 3.8 * popularity + wrDelta;
 }
 
-// Converts an empirical meta boot stat into the algorithmic boot scale (~0..7.5).
 export function metaBootValue(stat: MetaBootStat, roleWinRate: number): number {
   const prior = roleWinRate > 0 && roleWinRate < 1 ? roleWinRate : 0.5;
   const bayesWr = bayesianWinRate(stat.wins, stat.games, prior, 10);
@@ -38,7 +48,6 @@ export function metaBootValue(stat: MetaBootStat, roleWinRate: number): number {
   return 2.0 + 4.2 * popularity + wrDelta;
 }
 
-// Blends 60% real high-elo meta score with 40% algorithmic score when meta data exists.
 export function blendMetaScore(algoScore: number, metaScore: number | null): number {
   return metaScore === null ? algoScore : ALGO_WEIGHT * algoScore + META_WEIGHT * metaScore;
 }
@@ -63,8 +72,6 @@ export const WEIGHTS: Record<ItemStyle, Record<string, number>> = {
   'caster-ad': { ad: 1.1, haste: 1, mana: 0.5, armorPen: 0.6, lethality: 0.4, hp: 0.3 },
 };
 
-// Proven core items per class, best first. Stat value alone misses what passives give
-// (Trinity Force's Spellblade, Sterak's Gage's lifeline), so these get a bonus.
 const CLASS_CORE: Partial<Record<ItemStyle, string[]>> = {
   bruiser: ['Trinity Force', 'Sundered Sky', 'Black Cleaver', "Sterak's Gage", "Death's Dance", 'Spear of Shojin', 'Eclipse', 'Hullbreaker', 'Titanic Hydra', 'Ravenous Hydra'],
   marksman: ['Infinity Edge', 'Kraken Slayer', 'Yun Tal Wildarrows', 'The Collector', 'Phantom Dancer', "Lord Dominik's Regards", 'Bloodthirster', "Runaan's Hurricane", 'Statikk Shiv', 'Navori Flickerblade'],
@@ -86,7 +93,6 @@ export function coreBonus(item: Item, cls: ItemStyle): number {
   return i < 0 ? 0 : 1.6 - i * 0.08;
 }
 
-// score: stat value in thousands of gold; top: the three stats that give the most.
 export function baseScore(item: Item, w: Record<string, number>, champ: Champion): { score: number; top: string[] } {
   let score = 0;
   const contrib: [string, number][] = [];
@@ -102,7 +108,6 @@ export function baseScore(item: Item, w: Record<string, number>, champ: Champion
 
 export interface SituationalReason { v: number; key: string; params?: Record<string, number> }
 
-// How far `x` is over `from`, in steps, up to 3; a sliver over is not a reason yet.
 const over = (x: number, from: number, step: number) => { const v = Math.min(3, (x - from) / step); return v >= 0.25 ? v : 0; };
 
 export function situational(item: Item, cls: ItemStyle, t: Threats): SituationalReason[] {
@@ -114,20 +119,15 @@ export function situational(item: Item, cls: ItemStyle, t: Threats): Situational
   const dealsDamage = !['enchanter', 'support-tank', 'tank'].includes(cls);
   const d = t.defence;
   const earlyBaseline = !!d && d.hp < 1200 && d.armor < 65;
-  // An ally's Grievous Wounds already covers most of the healing.
   if (f.grievous && t.healing >= 0.3) add((3 * t.healing + 1) * (t.allyGrievous ? 0.4 : 1), 'build.grievous');
   if (d && dealsDamage && !earlyBaseline) {
-    // In a match the enemies' real stats decide which penetration pays off.
-    // Penetration from a passive counts too (Terminus), and so does reducing the resistance.
     const pen = !!(item.features.values && item.features.values.penPct);
     if (WEIGHTS[cls].ad && (s.armorPen || f.armorShred || pen)) add(over(d.armor, 90, 30), 'build.penVsArmor', { armor: d.armor });
     if (WEIGHTS[cls].ap && (s.magicPen || f.mrShred || pen)) add(over(d.mr, 55, 20), 'build.penVsMr', { mr: d.mr });
     if (f.maxHpDamage) add(over(d.hp, 2400, 500) * effectScale(item, 'maxHpDamage'), 'build.vsHealth', { hp: d.hp });
   } else if (dealsDamage && (s.armorPen || s.magicPen || f.maxHpDamage || f.armorShred || f.mrShred) && t.tanks >= 0.35) add(2.5 * t.tanks, 'build.penVsTanks');
-  // Resistances lose value against enemies who bought penetration.
   if (s.armor && t.ad >= 0.6) add(2 * t.ad * (squishy ? 0.7 : 1) * (1 - 0.4 * (t.pen ? t.pen.armor : 0)), 'build.armor');
   if (s.mr && t.ap >= 0.5) add(2 * t.ap * (squishy ? 0.7 : 1) * (1 - 0.4 * (t.pen ? t.pen.magic : 0)), 'build.mr');
-  // Healing is cut by the enemies' Grievous Wounds.
   if ((s.lifesteal || s.omnivamp || f.healSelf) && (t.antiHeal || 0) >= 0.4) add(-1.5 * (t.antiHeal || 0), 'build.healingCut');
   if (f.stasis && (t.burstAD + t.burstAP) >= 0.25) add(2.5, 'build.stasis');
   if ((f.revive || f.lifeline) && t.burstAD + t.burstAP >= 0.25 && squishy) add(2, 'build.surviveBurst');
@@ -138,7 +138,6 @@ export function situational(item: Item, cls: ItemStyle, t: Threats): Situational
   return reasons;
 }
 
-// Buy-order rank: % penetration and multiplier items go last.
 export function lateItem(item: Item): number {
   const s = item.features.stats;
   if (s.magicPen || s.armorPen >= 30) return 2;
@@ -146,7 +145,6 @@ export function lateItem(item: Item): number {
   return 0;
 }
 
-// Two items that share a unique passive (or are both stasis, anti-heal or lifeline) do not stack.
 export function conflicts(item: Item, chosen: Item[]): boolean {
   const p = new Set(item.features.passives.filter((x) => x !== 'ACTIVE'));
   return chosen.some((c) => c.features.passives.some((x) => p.has(x))

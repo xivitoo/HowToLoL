@@ -1,7 +1,6 @@
 // Game modes the app supports: Summoner's Rift queues with assigned roles (draft, ranked,
-// Clash, role-based quick queues), plus Summoner's Rift custom games and the Practice Tool
-// (no assigned roles; never recorded into the history the app learns from). ARAM, blind pick,
-// rotating modes and custom games on other maps are skipped.
+// Clash, role-based quick queues), ARAM (queue 450), plus Summoner's Rift custom games and
+// the Practice Tool (no assigned roles; never recorded into the history the app learns from).
 import type { RawJson } from '../shared/json.ts';
 import type { GameMode } from './types.ts';
 
@@ -14,16 +13,20 @@ export const ROLE_QUEUES: Record<number, string> = {
   700: 'clash',
 };
 
+export const ARAM_QUEUE_ID = 450;
+
+const SUPPORTED_QUEUES: Record<number, string> = {
+  ...ROLE_QUEUES,
+  [ARAM_QUEUE_ID]: 'aram',
+};
+
 const SUMMONERS_RIFT = 11;
 const PRACTICE_TOOL = 'PRACTICETOOL';
 const RIFT_CUSTOM_MODES = ['CLASSIC', PRACTICE_TOOL];
 const NO_QUEUE = -1;
 
-// Ranked stats to show: flex in flex games, solo/duo everywhere else.
 const rankedQueueOf = (queueId: number): GameMode['rankedQueue'] => (queueId === 440 ? 'RANKED_FLEX_SR' : 'RANKED_SOLO_5x5');
 
-// Custom games carry no queue (id -1); the map and the game mode come from the queue or,
-// when the client leaves them empty there, from the session's map.
 function customModeOf(session: RawJson): GameMode {
   const queue = session.gameData.queue || {};
   const map = session.map || {};
@@ -50,7 +53,7 @@ export function modeOf(session: RawJson): GameMode | null {
   if (isCustom(session)) return customModeOf(session);
   const queue = session.gameData.queue;
   if (!queue || queue.id === undefined || queue.id === NO_QUEUE) return null;
-  const key = ROLE_QUEUES[queue.id] || null;
+  const key = SUPPORTED_QUEUES[queue.id] || null;
   return {
     queueId: queue.id,
     key: key || (queue.gameMode || '').toLowerCase() || 'other',

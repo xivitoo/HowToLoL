@@ -1,9 +1,13 @@
 // Build view: recommended items for a champion against the lane opponent and enemy team, with
-// an export to the in-game shop as an item set.
-import { ROLES, type Role } from '../../../core/data/types.ts';
+// an export to the in-game shop as an item set, ARAM support, fallback meta patch badge,
+// and shareable PNG build card.
+import { useState } from 'react';
+import { BUILD_MODES, type BuildMode } from '../../../core/data/types.ts';
+import { toMajorMinorPatch } from '../../../core/engine/builds/itemScoring.ts';
 import { useService, useStore } from '../../../shared/hooks/services.tsx';
 import { useAsync } from '../../../shared/hooks/useAsync.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
+import { shareBuildCard } from '../../../shared/lib/shareCard.ts';
 import { RoleIcon } from '../../../shared/ui/icons.tsx';
 import { ClientService } from '../../client/index.ts';
 import { ChampIcon, useChampionPicker, useGameData } from '../../database/index.ts';
@@ -21,16 +25,21 @@ export function BuildView() {
   const connected = useStore(useService(ClientService).store).lcu.connected;
   const pick = useChampionPicker();
   const exports = useExports();
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const me = data.champ(target.championId);
   const enemy = data.champ(target.enemyId);
-  const role = target.role || (me ? me.positions[0] : null);
+  const role: BuildMode | null = target.role || (me ? me.positions[0] : null);
+  const isAram = role === 'ARAM';
   const enemyIds = [...new Set([...(target.enemyIds || []), ...(enemy ? [enemy.id] : [])])];
   const query = me ? { championId: me.id, enemyId: enemy ? enemy.id : null, enemyIds, role } : null;
   const { value: build } = useAsync(() => (query ? service.build(query) : Promise.resolve(null)), [query, connected]);
   const shown = build && query && build.championId === query.championId ? build : null;
 
+  const currentPatch = toMajorMinorPatch(data.meta?.version);
+  const metaFallbackPatch = shown?.metaPatch && currentPatch && shown.metaPatch !== currentPatch ? shown.metaPatch : null;
+
   const choose = async (key: 'championId' | 'enemyId') => {
-    const id = await pick({ role: key === 'championId' ? role : null, allowClear: key === 'enemyId' });
+    const id = await pick({ role: key === 'championId' && !isAram ? role : null, allowClear: key === 'enemyId' });
     if (id !== null) {
       const nextEnemyIds = !id
         ? []
@@ -44,6 +53,44 @@ export function BuildView() {
       });
     }
   };
+
+  const onShareCard = async () => {
+    if (!me || !shown) return;
+    try {
+      const keystoneId = shown.runes?.selectedPerkIds[0] ?? null;
+      const subStyleId = shown.runes?.subStyleId ?? null;
+      const status = await shareBuildCard({
+        championName: data.champName(me.id),
+        championIcon: data.champIcon(me.id),
+        enemyName: enemy ? data.champName(enemy.id) : null,
+        enemyIcon: enemy ? data.champIcon(enemy.id) : null,
+        modeLabel: t(`role.${shown.role}`),
+        classLabel: t(`class.${shown.cls}`),
+        patchLabel: currentPatch ? `v${currentPatch}` : '',
+        metaFallbackLabel: metaFallbackPatch ? t('build.metaFallbackPatch', { patch: metaFallbackPatch }) : null,
+        keystoneIcon: keystoneId ? data.runeIcon(keystoneId) : null,
+        subTreeIcon: subStyleId ? data.runeTreeIcon(subStyleId) : null,
+        spellIcons: shown.spells.ids.map((id) => data.spellIcon(id)),
+        starters: shown.starters.map((s) => ({ url: data.itemIcon(s.id), label: data.itemName(s.id) })),
+        boots: shown.boots ? { url: data.itemIcon(shown.boots.id), label: data.itemName(shown.boots.id) } : null,
+        core: shown.core.map((c) => ({ url: data.itemIcon(c.id), label: data.itemName(c.id) })),
+        full: shown.order.filter((id) => !shown.boots || id !== shown.boots.id).map((id) => ({ url: data.itemIcon(id), label: data.itemName(id) })),
+        labels: {
+          vs: t('build.vs'),
+          starters: t('build.start'),
+          boots: t('build.boots'),
+          core: t('build.core'),
+          full: t('build.full'),
+        },
+      });
+      setShareNote(t(status === 'copied' ? 'build.cardCopied' : 'build.cardDownloaded'));
+      setTimeout(() => setShareNote(null), 3500);
+    } catch {
+      setShareNote(t('build.cardFailed'));
+      setTimeout(() => setShareNote(null), 3500);
+    }
+  };
+
   const picker = (id: string | null, key: 'championId' | 'enemyId', label: string) => (
     <button className="build-picker" onClick={() => { void choose(key); }}>
       <ChampIcon id={id} size="lg" />
@@ -57,23 +104,34 @@ export function BuildView() {
         <h1>{t('build.title')}</h1>
         <div className="spacer" />
         <div className="tabs">
-          {ROLES.map((r: Role) => <button key={r} className={`tab ${role === r ? 'active' : ''}`} title={t(`role.${r}`)} onClick={() => service.setTarget({ ...target, role: r })}><RoleIcon role={r} /></button>)}
+          {BUILD_MODES.map((r: BuildMode) => (
+            <button key={r} className={`tab ${role === r ? 'active' : ''}`} title={t(`role.${r}`)} onClick={() => service.setTarget({ ...target, role: r })}>
+              <RoleIcon role={r} />
+            </button>
+          ))}
         </div>
       </div>
       <div className="panel gold versus">
         {picker(target.championId, 'championId', t('build.champion'))}
         <div className="vs">{t('build.vs')}</div>
-        {picker(target.enemyId, 'enemyId', t('build.enemy'))}
+        {picker(target.enemyId, 'enemyId', isAram ? t('build.enemyAram') : t('build.enemy'))}
         {shown ? (
           <>
             <div className="spacer" />
             <div className="versus-side">
               <span className="chip teal">{t('build.class', { cls: t(`class.${shown.cls}`) })}</span>
+              {metaFallbackPatch ? (
+                <span className="chip" title={t('build.metaFallbackHint', { patch: metaFallbackPatch, current: currentPatch || '' })}>
+                  {t('build.metaFallbackPatch', { patch: metaFallbackPatch })}
+                </span>
+              ) : null}
+              <button className="btn" onClick={() => { void onShareCard(); }}>{t('build.shareCard')}</button>
               <button className="btn primary" disabled={!connected} title={connected ? undefined : t('build.needClient')} onClick={() => { void exports.itemSet(shown); }}>{t('build.export')}</button>
             </div>
           </>
         ) : null}
       </div>
+      {shareNote ? <p className="muted small">{shareNote}</p> : null}
       {!me ? <p className="muted">{t('build.pickChampion')}</p> : null}
       {me && shown ? (
         <>

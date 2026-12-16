@@ -39,6 +39,10 @@ export function pickNewestMetaBuilds(userText: string | null, bundledText: strin
   const bundled = parseMetaBuilds(bundledText);
   if (!user) return bundled;
   if (!bundled) return user;
+  const userHasData = user.sampleGames > 0 && Object.keys(user.champions).length > 0;
+  const bundledHasData = bundled.sampleGames > 0 && Object.keys(bundled.champions).length > 0;
+  if (!userHasData && bundledHasData) return bundled;
+  if (!bundledHasData && userHasData) return user;
   const userTs = Date.parse(user.generatedAt);
   const bundledTs = Date.parse(bundled.generatedAt);
   if (Number.isNaN(userTs)) return bundled;
@@ -67,7 +71,6 @@ export class DatabaseService {
     return chooseDatabase(user, bundled);
   }
 
-  // Loads (or reloads in another language) the active database.
   async load(lang: string): Promise<GameData | null> {
     this.currentLang = lang;
     this.source = await this.activeSource();
@@ -102,7 +105,6 @@ export class DatabaseService {
     return { current, latest, outdated: !current || compareVersions(latest, current) > 0 };
   }
 
-  // Downloads a new database next to the current one and switches to it once complete.
   async update(lang?: string): Promise<DbMeta> {
     if (lang) this.currentLang = lang;
     if (this.updating) return this.updating;
@@ -126,7 +128,6 @@ export class DatabaseService {
     return this.updating;
   }
 
-  // Silently refreshes meta-builds.json in the background if missing or older than 24 hours.
   async refreshMetaBuilds(force = false): Promise<boolean> {
     if (this.refreshingMeta) return this.refreshingMeta;
     this.refreshingMeta = (async () => {
@@ -136,6 +137,9 @@ export class DatabaseService {
         const text = await fetchText(META_BUILDS_URL);
         const parsed = parseMetaBuilds(text);
         if (!parsed) return false;
+        if (current && current.sampleGames > 0 && (parsed.sampleGames <= 0 || Object.keys(parsed.champions).length === 0)) {
+          return false;
+        }
         if (current && Date.parse(parsed.generatedAt) <= Date.parse(current.generatedAt)) return false;
         await writeUserMetaBuilds(JSON.stringify(parsed));
         if (this.data && this.currentTexts && this.currentIconUrl) {
@@ -153,7 +157,6 @@ export class DatabaseService {
     return this.refreshingMeta;
   }
 
-  // Silently checks on startup and updates in the background if a newer patch is available.
   async autoUpdate(): Promise<boolean> {
     try {
       const { outdated } = await this.checkUpdate();

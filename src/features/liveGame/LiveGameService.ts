@@ -2,6 +2,7 @@
 // supported mode, recorded into the history when it ends — or a simulated match on request.
 import * as demo from '../../core/demo/index.ts';
 import { MatchRecorder } from '../../core/history/MatchRecorder.ts';
+import { ARAM_QUEUE_ID } from '../../core/lcu/queues.ts';
 import type { RosterEntry } from '../../core/lcu/types.ts';
 import { BootsTracker } from '../../core/live/BootsTracker.ts';
 import { LiveTracker } from '../../core/live/LiveTracker.ts';
@@ -34,6 +35,10 @@ export class LiveGameService {
     private readonly dev: DevSwitches,
   ) {
     client.onPhase((phase) => this.onPhase(phase));
+  }
+
+  private isAramMode(): boolean {
+    return this.client.mode?.queueId === ARAM_QUEUE_ID || this.client.mode?.key === 'aram';
   }
 
   private roster(): RosterEntry[] | null {
@@ -89,8 +94,9 @@ export class LiveGameService {
 
   private setGame(game: LiveGame | null) {
     if (this.demoStartedAt !== null) { this.store.set({ game: game && { ...game, demo: true } }); return; }
-    if (game && game.me) this.recorder.update(game, this.client.mode);
-    this.store.set({ game });
+    const tagged: LiveGame | null = game && this.isAramMode() ? Object.assign({}, game, { isAram: true }) : game;
+    if (tagged && tagged.me) this.recorder.update(tagged, this.client.mode);
+    this.store.set({ game: tagged });
   }
 
   startDemo(): boolean {
@@ -120,7 +126,9 @@ export class LiveGameService {
     let eog: RawJson = null;
     try { eog = await this.client.lcu.get('/lol-end-of-game/v1/eog-stats-block'); } catch { /* not available */ }
     const me = last.me;
-    const role = me.position || (me.championId && db.db.byId[me.championId] ? db.db.byId[me.championId].positions[0] : null);
+    const role = this.isAramMode()
+      ? 'ARAM'
+      : (me.position || (me.championId && db.db.byId[me.championId] ? db.db.byId[me.championId].positions[0] : null));
     const entry = this.recorder.finish(db.db, eog, role);
     if (entry) this.history.record(entry);
     setTimeout(() => { void this.history.refresh(); }, HISTORY_DELAY_MS);

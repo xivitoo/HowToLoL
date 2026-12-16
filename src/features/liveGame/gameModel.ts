@@ -1,6 +1,6 @@
 // In-game helpers shared by the Match view and the widget: who the lane opponent is and the
 // build adapted to the live match and the player's actual off-build purchases.
-import type { Role } from '../../core/data/types.ts';
+import type { BuildMode } from '../../core/data/types.ts';
 import { isFinishedBoots } from '../../core/engine/live/purchases.ts';
 import { nextSkill as nextSkillOf } from '../../core/engine/live/nextSkill.ts';
 import type { Build } from '../../core/engine/types.ts';
@@ -8,8 +8,10 @@ import type { LivePlayer, PlayingGame } from '../../core/live/types.ts';
 import type { BuildService } from '../builds/index.ts';
 import type { GameData } from '../database/index.ts';
 
+const PORO_SNAX_ID = 2052;
+
 export interface GameBuild {
-  role: Role;
+  role: BuildMode;
   opp: LivePlayer | null;
   owned: number[];
   build: Build;
@@ -31,22 +33,49 @@ export const isPlaying = (game: { me: unknown } | null | undefined): game is Pla
 
 export const playerKey = (p: Pick<LivePlayer, 'name' | 'championId'>) => p.name || p.championId;
 
-export const bought = (data: GameData, ids: number[]) => ids.filter((id) => { const it = data.item(id); return !!it && !['consumable', 'trinket'].includes(it.category); });
+export const bought = (data: GameData, ids: number[]) => ids.filter((id) => {
+  if (id === PORO_SNAX_ID) return false;
+  const it = data.item(id);
+  return !!it && !['consumable', 'trinket'].includes(it.category);
+});
 
-export const needsStarters = (data: GameData, game: PlayingGame) => !game.me.items.some((id) => { const it = data.item(id); return !!it && it.category !== 'trinket'; });
+export const needsStarters = (data: GameData, game: PlayingGame) => !game.me.items.some((id) => {
+  if (id === PORO_SNAX_ID) return false;
+  const it = data.item(id);
+  return !!it && it.category !== 'trinket';
+});
+
 export const startersCost = (data: GameData, build: Build) => build.starters.reduce((sum, s) => sum + (data.item(s.id)?.gold.total || 0) * s.count, 0);
 
-export function myRole(data: GameData, game: PlayingGame): Role {
+export function isAramGame(game: PlayingGame): boolean {
+  const g = game as PlayingGame & { gameMode?: string; mapNumber?: number; queueId?: number; isAram?: boolean };
+  return Boolean(g.isAram || g.gameMode === 'ARAM' || g.mapNumber === 12 || g.queueId === 450);
+}
+
+export function myRole(data: GameData, game: PlayingGame): BuildMode {
+  if (isAramGame(game)) return 'ARAM';
   if (game.me.position) return game.me.position;
   const c = data.champ(game.me.championId);
   return c ? c.positions[0] : 'MIDDLE';
 }
 
-export function laneOpponent(data: GameData, game: PlayingGame, role: Role, oppOverride: string | null = null): LivePlayer | null {
+function aramPriorityEnemy(game: PlayingGame): LivePlayer | null {
+  if (!game.enemies.length) return null;
+  return [...game.enemies].sort((a, b) => {
+    const sa = a.scores || {};
+    const sb = b.scores || {};
+    const threatA = (sa.kills || 0) * 2 + (sa.assists || 0) - (sa.deaths || 0) + (a.level || 1) * 0.25;
+    const threatB = (sb.kills || 0) * 2 + (sb.assists || 0) - (sb.deaths || 0) + (b.level || 1) * 0.25;
+    return threatB - threatA;
+  })[0];
+}
+
+export function laneOpponent(data: GameData, game: PlayingGame, role: BuildMode, oppOverride: string | null = null): LivePlayer | null {
   if (oppOverride) {
     const manual = game.enemies.find((e) => playerKey(e) === oppOverride);
     if (manual) return manual;
   }
+  if (role === 'ARAM') return aramPriorityEnemy(game);
   const byPos = game.enemies.find((e) => e.position === role);
   if (byPos) return byPos;
   return game.enemies.find((e) => data.champ(e.championId)?.positions.includes(role)) || null;

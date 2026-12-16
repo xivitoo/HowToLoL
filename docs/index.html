@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HowToLoL — Asistente nativo para League of Legends · Cero Overwolf</title>
+  <style>
+    :root {
+      --bg: #05070a;
+      --surface: #0b0f15;
+      --border: #1e2631;
+      --text: #f3f5f7;
+      --muted: #8b96a5;
+      --accent: #ffffff;
+      --gold: #c8aa6e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 36px 24px 80px; }
+    header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 48px; border-bottom: 1px solid var(--border); }
+    .brand { font-weight: 800; letter-spacing: 0.08em; font-size: 15px; }
+    .brand span { color: var(--muted); font-weight: 500; margin-left: 8px; }
+    .pill { border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--muted); }
+    .hero { padding: 64px 0 56px; }
+    .tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin-bottom: 16px; }
+    h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; letter-spacing: -0.03em; max-width: 760px; margin-bottom: 20px; }
+    .lead { color: var(--muted); font-size: 18px; max-width: 640px; margin-bottom: 32px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 8px;
+      font-weight: 700; font-size: 15px; text-decoration: none; transition: transform .15s ease, opacity .15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #05070a; }
+    .btn-primary:hover { transform: translateY(-1px); opacity: .92; }
+    .btn-ghost { border: 1px solid var(--border); color: var(--text); }
+    .btn-ghost:hover { border-color: #3a4759; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 48px 0; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+    .card h3 { font-size: 16px; margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    th, td { text-align: left; padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 14px; }
+    th { color: var(--muted); font-weight: 600; background: #080b10; }
+    tr:last-child td { border-bottom: none; }
+    .yes { color: #ffffff; font-weight: 700; }
+    .no { color: var(--muted); }
+    footer { margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">HOWTOLOL <span>BY XIVIOT</span></div>
+      <div class="pill" id="ver-pill">Windows · Tauri + Rust</div>
+    </header>
+
+    <section class="hero">
+      <div class="tag">Cero Overwolf · Cero anuncios · Código abierto</div>
+      <h1>Tu asistente de League of Legends sin lastre en segundo plano.</h1>
+      <p class="lead">
+        Motor híbrido que combina estadística real de alto elo (Maestro+) con análisis situacional en vivo.
+        Construido de forma nativa en Rust y Tauri: se abre cuando juegas y desaparece al cerrar la ventana.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" id="dl-btn" href="https://github.com/xivitoo/howtolol/releases/latest" target="_blank" rel="noopener">
+          Descargar para Windows (.exe)
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/xivitoo/howtolol" target="_blank" rel="noopener">
+          Ver código en GitHub
+        </a>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h3>Sin procesos residentes</h3>
+        <p>No instala Overwolf, no deja servicios ocultos arrancando con Windows ni inyecta publicidad.</p>
+      </div>
+      <div class="card">
+        <h3>Grieta del Invocador y ARAM</h3>
+        <p>Runas y hechizos automáticos en selección, orden de compra adaptable al oro y tarjetas PNG listas para Discord.</p>
+      </div>
+      <div class="card">
+        <h3>Overlay ligero con temporizadores</h3>
+        <p>Widget discreto con cronómetro de hechizos enemigos, aparición de objetivos y próxima compra.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2 style="font-size: 20px; margin-bottom: 6px;">HowToLoL frente a apps tradicionales</h2>
+      <p style="color: var(--muted); font-size: 14px;">Diseñado para no robar FPS ni memoria mientras estás en partida.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Característica</th>
+            <th>HowToLoL (Tauri)</th>
+            <th>Apps sobre Overwolf / Electron</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Requiere Overwolf instalado</td>
+            <td class="yes">No (instalador independiente)</td>
+            <td class="no">Sí</td>
+          </tr>
+          <tr>
+            <td>Consumo típico de RAM</td>
+            <td class="yes">~45–65 MB</td>
+            <td class="no">350–700+ MB</td>
+          </tr>
+          <tr>
+            <td>Anuncios o suscripción VIP</td>
+            <td class="yes">Cero anuncios, gratis</td>
+            <td class="no">Banners y vídeo</td>
+          </tr>
+          <tr>
+            <td>Aprendizaje local por cuenta</td>
+            <td class="yes">100% local en tu equipo</td>
+            <td class="no">Telemetría en la nube</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      <div>BY XIVIOT · HowToLoL no está avalado por Riot Games.</div>
+      <div>Riot Games y League of Legends son marcas registradas de Riot Games, Inc.</div>
+    </footer>
+  </div>
+
+  <script>
+    fetch('https://api.github.com/repos/xivitoo/howtolol/releases/latest')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rel) => {
+        if (!rel || !rel.tag_name) return;
+        document.getElementById('ver-pill').textContent = `Windows · ${rel.tag_name}`;
+        const exe = (rel.assets || []).find((a) => a.name.endsWith('.exe'));
+        if (exe && exe.browser_download_url) {
+          const btn = document.getElementById('dl-btn');
+          btn.href = exe.browser_download_url;
+          btn.textContent = `Descargar ${rel.tag_name} (.exe)`;
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // The recommendation engine with the app's context: the player's champion pool, overrides,
 // mastery, history and — with the client connected — the champions the player may pick.
 // Also the build shown in the Build view.
-import type { Role } from '../../core/data/types.ts';
+import type { BuildMode } from '../../core/data/types.ts';
 import { recommendBuild } from '../../core/engine/builds/recommendBuild.ts';
 import { championMatchups, suggestCounters, type CounterRequest } from '../../core/engine/counters/suggestCounters.ts';
 import { inferRoles, type RolePick } from '../../core/engine/roles.ts';
@@ -14,7 +14,7 @@ import type { DatabaseService } from '../database/index.ts';
 import type { MatchHistoryService } from '../matchHistory/index.ts';
 import type { SettingsService } from '../settings/index.ts';
 
-export interface BuildTarget { championId: string | null; enemyId: string | null; role: Role | null; enemyIds?: string[] }
+export interface BuildTarget { championId: string | null; enemyId: string | null; role: BuildMode | null; enemyIds?: string[] }
 
 export class BuildService {
   readonly store = new Store<{ target: BuildTarget }>({ target: { championId: null, enemyId: null, role: null } });

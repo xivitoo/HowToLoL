@@ -13,19 +13,55 @@ const BOOTS_REASON: Record<string, string> = {
   'Ionian Boots of Lucidity': 'build.bootsLucidity',
 };
 
+function findItemByName(db: Db, name: string): Item | undefined {
+  return db.items.filter((i) => i.nameEn === name).sort((a, b) => a.id - b.id)[0];
+}
+
 function mainStarter(db: Db, cls: BuildClass, role: string | null, laner: Champion | null): Item | undefined {
-  const byName = (n: string) => db.items.filter((i) => i.nameEn === n).sort((a, b) => a.id - b.id)[0];
   if (role === 'SUPPORT') return db.items.find((i) => i.category === 'support' && i.nameEn === 'World Atlas') || db.items.find((i) => i.category === 'support');
-  if (role === 'JUNGLE') return byName(cls === 'tank' ? 'Mosstomper Seedling' : (cls === 'assassin-ad' ? 'Gustwalker Hatchling' : 'Scorchclaw Pup'));
-  if (MAGES.includes(cls) || cls === 'ap-bruiser') return byName("Doran's Ring");
-  if (cls === 'tank' || (cls === 'bruiser' && laner && laner.attackType === 'RANGED')) return byName("Doran's Shield");
-  return byName("Doran's Blade");
+  if (role === 'JUNGLE') return findItemByName(db, cls === 'tank' ? 'Mosstomper Seedling' : (cls === 'assassin-ad' ? 'Gustwalker Hatchling' : 'Scorchclaw Pup'));
+  if (MAGES.includes(cls) || cls === 'ap-bruiser') return findItemByName(db, "Doran's Ring");
+  if (cls === 'tank' || (cls === 'bruiser' && laner && laner.attackType === 'RANGED')) return findItemByName(db, "Doran's Shield");
+  return findItemByName(db, "Doran's Blade");
+}
+
+function aramStarters(db: Db, cls: BuildClass): Build['starters'] {
+  const out: Build['starters'] = [];
+  const guardianName = cls === 'marksman'
+    ? "Guardian's Hammer"
+    : ((MAGES.includes(cls) || cls === 'ap-bruiser')
+        ? "Guardian's Orb"
+        : (cls === 'assassin-ad' ? "Guardian's Blade" : "Guardian's Horn"));
+  const guardian = findItemByName(db, guardianName);
+  const tear = findItemByName(db, 'Tear of the Goddess');
+  const boots = findItemByName(db, 'Boots');
+  const potion = findItemByName(db, 'Health Potion');
+
+  let spent = 0;
+  if (guardian) {
+    out.push({ id: guardian.id, count: 1 });
+    spent += guardian.gold.total || 950;
+  }
+  const second = (MAGES.includes(cls) || cls === 'assassin-ad') ? (tear || boots) : (boots || tear);
+  if (second && spent + (second.gold.total || 300) <= 1400) {
+    out.push({ id: second.id, count: 1 });
+    spent += second.gold.total || 300;
+  }
+  if (potion && spent + 50 <= 1400) {
+    const count = Math.min(2, Math.floor((1400 - spent) / 50));
+    if (count > 0) out.push({ id: potion.id, count });
+  }
+  return out;
 }
 
 function validMetaStarterIds(db: Db, ids: number[], role: string | null): number[] | null {
   if (!ids.length) return null;
   const resolved = ids.map((id) => db.itemById[id]).filter((it): it is Item => !!it && it.category !== 'trinket');
   if (resolved.length !== ids.length) return null;
+  if (role === 'ARAM') {
+    const totalGold = resolved.reduce((sum, i) => sum + (i.gold.total || 0), 0);
+    return totalGold > 0 && totalGold <= 1400 ? resolved.map((i) => i.id) : null;
+  }
   if (role === 'JUNGLE' && !resolved.some((i) => i.category === 'jungle')) return null;
   if (role === 'SUPPORT' && !resolved.some((i) => i.category === 'support')) return null;
   if (role !== 'JUNGLE' && role !== 'SUPPORT' && !resolved.some((i) => ['starter', 'component', 'epic'].includes(i.category) && i.gold.total <= 500)) {
@@ -41,8 +77,9 @@ export function pickStarters(
   laner: Champion | null,
   metaRole: MetaRoleBuild | null = null,
 ): Build['starters'] {
-  const potion = db.items.filter((i) => i.nameEn === 'Health Potion').sort((a, b) => a.id - b.id)[0];
-  const rangedPokeMatchup = cls === 'bruiser' && laner?.attackType === 'RANGED' && role !== 'JUNGLE' && role !== 'SUPPORT';
+  const isAram = role === 'ARAM';
+  const potion = findItemByName(db, 'Health Potion');
+  const rangedPokeMatchup = !isAram && cls === 'bruiser' && laner?.attackType === 'RANGED' && role !== 'JUNGLE' && role !== 'SUPPORT';
   if (!rangedPokeMatchup && metaRole && metaRole.games >= META_MIN_GAMES && metaRole.starters.length) {
     const prior = metaRole.winRate || 0.5;
     const valid = metaRole.starters
@@ -58,11 +95,19 @@ export function pickStarters(
       const out: Build['starters'] = chosen.map((id) => ({ id, count: 1 }));
       const totalGold = chosen.reduce((sum, id) => sum + (db.itemById[id]?.gold.total || 0), 0);
       const hasPotion = potion && chosen.includes(potion.id);
-      if (potion && !hasPotion && totalGold <= 450) {
-        out.push({ id: potion.id, count: role === 'SUPPORT' || totalGold <= 400 ? 2 : 1 });
+      const maxBudget = isAram ? 1400 : 500;
+      if (potion && !hasPotion && totalGold + 50 <= maxBudget) {
+        const count = isAram
+          ? Math.min(2, Math.floor((1400 - totalGold) / 50))
+          : (role === 'SUPPORT' || totalGold <= 400 ? 2 : 1);
+        if (count > 0) out.push({ id: potion.id, count });
       }
       return out;
     }
+  }
+  if (isAram) {
+    const aram = aramStarters(db, cls);
+    if (aram.length) return aram;
   }
   const main = mainStarter(db, cls, role, laner);
   const potions = main && main.nameEn === "Doran's Ring" ? 2 : 1;
@@ -72,7 +117,6 @@ export function pickStarters(
   return out;
 }
 
-// attacker: the champion's item style lives off attack speed, whatever its class.
 function bootsChoice(cls: BuildClass, t: Threats, attacker: boolean): [string, string, boolean] {
   if (t.cc >= 2 || (t.ap >= 0.6 && cls !== 'marksman' && !attacker)) return ["Mercury's Treads", 'build.bootsMercury', true];
   if (t.ad >= 0.6 && (t.autoAttack >= 0.4 || t.burstAD >= 0.2)) return ['Plated Steelcaps', 'build.bootsSteelcaps', true];

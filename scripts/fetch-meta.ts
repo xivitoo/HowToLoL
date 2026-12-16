@@ -1,21 +1,23 @@
-// Fetches high-elo match statistics (Challenger, Grandmaster, Master across Solo/Duo and Flex)
+// Fetches high-elo match statistics (Challenger, Grandmaster, Master across Solo/Duo, Flex and ARAM)
 // from the official Riot Games API for EUW1 & KR and aggregates Bayesian-ranked builds into
 // minified resources/data/meta-builds.json using a rolling window so old matches phase out.
 // Runs on Node 22: `node --experimental-strip-types scripts/fetch-meta.ts`
 // Requires `RIOT_API_KEY` in environment (never bundled into client or desktop artifacts).
 import fs from 'node:fs';
 import path from 'node:path';
-import type {
-  Champion,
-  Item,
-  MetaBootStat,
-  MetaBuilds,
-  MetaItemStat,
-  MetaRoleBuild,
-  MetaRuneStat,
-  MetaSpellStat,
-  MetaStarterStat,
-  Role,
+import {
+  BUILD_MODES,
+  type BuildMode,
+  type Champion,
+  type Item,
+  type MetaBootStat,
+  type MetaBuilds,
+  type MetaItemStat,
+  type MetaRoleBuild,
+  type MetaRuneStat,
+  type MetaSpellStat,
+  type MetaStarterStat,
+  type Role,
 } from '../src/core/data/types.ts';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
@@ -32,7 +34,9 @@ const QUEUES = [
   { leagueQueue: 'RANKED_FLEX_SR', queueId: 440, weight: 0.65 },
 ] as const;
 
+const ARAM_QUEUE_ID = 450;
 const MIN_DURATION_SEC = 900;
+const MIN_ARAM_DURATION_SEC = 480;
 const MAX_PUUIDS_TOTAL = Number(process.env.META_MAX_PUUIDS || 1000);
 const MAX_MATCHES_TOTAL = Number(process.env.META_MAX_MATCHES || 5000);
 const MAX_RUNTIME_MS = Number(process.env.META_MAX_MINUTES || 150) * 60 * 1000;
@@ -50,7 +54,8 @@ const ROLE_MAP: Record<string, Role> = {
 
 const SUPPORT_STARTER_IDS = new Set([3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877]);
 const WORLD_ATLAS_ID = 3865;
-const EXTRA_STARTER_IDS = new Set([1054, 1055, 1056, 1082, 1083, 1101, 1102, 1103, 3070, 3865]);
+const ARAM_GUARDIAN_IDS = [2051, 3112, 3177, 3184];
+const EXTRA_STARTER_IDS = new Set([1001, 1054, 1055, 1056, 1082, 1083, 1101, 1102, 1103, 3070, 3865, ...ARAM_GUARDIAN_IDS]);
 
 export type MetaBuildsWithHistory = MetaBuilds & { recentMatchIds?: string[] };
 
@@ -134,7 +139,6 @@ export function bayesianRankScore(wins: number, games: number, pickRate: number,
   return bayesWr * 0.6 + pop * 0.35 + avgSlotBias * 0.05;
 }
 
-// Token-bucket + dual sliding-window rate limiter enforcing 20 req/s and 100 req/2min limits.
 export class RiotRateLimiter {
   private readonly shortMax: number;
   private readonly shortWindowMs: number;
@@ -279,7 +283,7 @@ export async function loadCatalog(): Promise<MetadataCatalog> {
     const isBootsPair = (x: typeof allItems[string] | undefined) => !!x && (x.tags || []).includes('Boots') && !!x.from;
     for (const [idStr, item] of Object.entries(allItems)) {
       const id = Number(idStr);
-      if (id >= 10000 || !item.maps?.['11'] || !item.gold?.purchasable || item.requiredChampion || item.requiredAlly || item.hideFromAll) continue;
+      if (id >= 10000 || (!item.maps?.['11'] && !item.maps?.['12']) || !item.gold?.purchasable || item.requiredChampion || item.requiredAlly || item.hideFromAll) continue;
       const tags = item.tags || [];
       if (tags.includes('Trinket') || tags.includes('Consumable')) continue;
       if (!tags.includes('Boots') && (item.from || []).some((f) => isBootsPair(allItems[f]))) {
@@ -292,11 +296,11 @@ export async function loadCatalog(): Promise<MetadataCatalog> {
         else if (!item.into && item.from) bootUpgradeToBase.set(id, Number(item.from[0]));
         continue;
       }
-      if (/Pup|Hatchling|Seedling/.test(item.name) || (tags.includes('GoldPer') && item.gold.total <= 400) || tags.includes('Lane') || /^Doran's|^Cull$/.test(item.name)) {
+      if (/^Guardian's /.test(item.name) || /Pup|Hatchling|Seedling/.test(item.name) || (tags.includes('GoldPer') && item.gold.total <= 400) || tags.includes('Lane') || /^Doran's|^Cull$/.test(item.name)) {
         starterIds.add(id);
         continue;
       }
-      if (!item.into && item.gold.total >= 2000 && !/^Guardian's /.test(item.name)) {
+      if (!item.into && item.gold.total >= 2000) {
         legendaryIds.add(id);
       }
     }
@@ -328,14 +332,14 @@ interface RoleAcc {
 
 export class MetaAggregator {
   private readonly catalog: MetadataCatalog;
-  private readonly byChampRole = new Map<string, Map<Role, RoleAcc>>();
+  private readonly byChampRole = new Map<string, Map<BuildMode, RoleAcc>>();
   sampleGames = 0;
 
   constructor(catalog: MetadataCatalog) {
     this.catalog = catalog;
   }
 
-  private getRoleAcc(champId: string, role: Role): RoleAcc {
+  private getRoleAcc(champId: string, role: BuildMode): RoleAcc {
     let roles = this.byChampRole.get(champId);
     if (!roles) {
       roles = new Map();
@@ -362,16 +366,20 @@ export class MetaAggregator {
     if (!info) return false;
     if (!info.gameVersion || !info.gameVersion.startsWith(`${this.catalog.patch}.`)) return false;
     if (info.endOfGameResult && info.endOfGameResult !== 'GameComplete') return false;
-    if (!info.gameDuration || info.gameDuration < MIN_DURATION_SEC) return false;
-    if (info.queueId !== 420 && info.queueId !== 440) return false;
-    const weight = info.queueId === 420 ? 1.0 : 0.65;
+    const isAram = info.queueId === ARAM_QUEUE_ID;
+    const minDuration = isAram ? MIN_ARAM_DURATION_SEC : MIN_DURATION_SEC;
+    if (!info.gameDuration || info.gameDuration < minDuration) return false;
+    if (info.queueId !== 420 && info.queueId !== 440 && !isAram) return false;
+    const weight = info.queueId === 420 ? 1.0 : (isAram ? 0.85 : 0.65);
     const participants = info.participants || [];
     if (!participants.length) return false;
 
     this.sampleGames += 1;
 
     for (const p of participants) {
-      const role = ROLE_MAP[p.teamPosition || ''] || ROLE_MAP[p.individualPosition || ''];
+      const role: BuildMode | undefined = isAram
+        ? 'ARAM'
+        : (ROLE_MAP[p.teamPosition || ''] || ROLE_MAP[p.individualPosition || '']);
       if (!role) continue;
       const champId = this.catalog.champByKey.get(p.championId)
         || (p.championName && this.catalog.champIds.has(p.championName) ? p.championName : null);
@@ -475,7 +483,7 @@ export class MetaAggregator {
     const champions: MetaBuilds['champions'] = {};
 
     for (const [champId, roles] of this.byChampRole.entries()) {
-      const champEntry: Partial<Record<Role, MetaRoleBuild>> = {};
+      const champEntry: Partial<Record<BuildMode, MetaRoleBuild>> = {};
       for (const [role, acc] of roles.entries()) {
         if (acc.games < 1) continue;
         const roleWr = acc.wins / acc.games;
@@ -518,7 +526,7 @@ export class MetaAggregator {
         const starters: MetaStarterStat[] = [...acc.starters.values()]
           .map((s) => {
             const pickRate = s.games / acc.games;
-            const winRate = s.wins / acc.games;
+            const winRate = s.wins / s.games;
             return {
               ids: s.ids,
               games: roundNum(s.games, 2),
@@ -808,15 +816,14 @@ export function mergeMetaBuilds(prev: MetaBuilds, fresh: MetaBuilds, maxWindowGa
 
   const champIds = new Set([...Object.keys(prev.champions), ...Object.keys(fresh.champions)]);
   const champions: MetaBuilds['champions'] = {};
-  const allRoles: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'SUPPORT'];
 
   for (const champId of champIds) {
     const prevRoles = prev.champions[champId] || {};
     const freshRoles = fresh.champions[champId] || {};
-    const mergedRoles: Partial<Record<Role, MetaRoleBuild>> = {};
-    for (const role of allRoles) {
-      const merged = mergeRoleBuilds(prevRoles[role], freshRoles[role], retentionFactor);
-      if (merged) mergedRoles[role] = merged;
+    const mergedRoles: Partial<Record<BuildMode, MetaRoleBuild>> = {};
+    for (const mode of BUILD_MODES) {
+      const merged = mergeRoleBuilds(prevRoles[mode], freshRoles[mode], retentionFactor);
+      if (merged) mergedRoles[mode] = merged;
     }
     if (Object.keys(mergedRoles).length) {
       champions[champId] = mergedRoles;
@@ -904,6 +911,7 @@ async function main(): Promise<void> {
 
   const matchQueue: { matchId: string; region: 'europe' | 'asia'; recency: number }[] = [];
   const seenMatches = new Set<string>(alreadyProcessed);
+  const aramSamplePlayers = new Set(players.slice(0, Math.ceil(players.length * 0.25)).map((p) => `${p.region}:${p.puuid}`));
 
   for (const player of players) {
     if (Date.now() - startedAt > MAX_RUNTIME_MS * 0.25) break;
@@ -916,6 +924,19 @@ async function main(): Promise<void> {
         matchQueue.push({ matchId, region: player.region, recency: idx });
       }
     });
+
+    const aramKey = `${player.region}:${player.puuid}`;
+    if (aramSamplePlayers.has(aramKey)) {
+      aramSamplePlayers.delete(aramKey);
+      const aramUrl = `https://${player.region}.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(player.puuid)}/ids?queue=${ARAM_QUEUE_ID}&start=0&count=10`;
+      const aramIds = await riotGet<string[]>(aramUrl, apiKey, limiter);
+      (aramIds || []).forEach((matchId, idx) => {
+        if (!seenMatches.has(matchId)) {
+          seenMatches.add(matchId);
+          matchQueue.push({ matchId, region: player.region, recency: idx });
+        }
+      });
+    }
   }
 
   const sampledMatches = shuffle(matchQueue)

@@ -16,6 +16,7 @@ const ROLE: Record<string, string> = {
   MIDDLE: '<path fill="currentColor" opacity=".3" d="M3 3h9l-9 9zM21 21h-9l9-9z"/><path fill="currentColor" d="M17 3h4v4L7 21H3v-4z"/>',
   BOTTOM: '<path fill="currentColor" d="M21 21H8l4-4h5v-5l4-4z" opacity=".95"/><path fill="currentColor" opacity=".3" d="M3 3h13l-4 4H7v5l-4 4z"/>',
   SUPPORT: '<path fill="currentColor" d="M9 4h6l-1 3h-4zM4 7h5l2 3-2 2-5-3zM20 7h-5l-2 3 2 2 5-3zM10 11h4l-1 9h-2z"/>',
+  ARAM: '<path fill="currentColor" d="M17.5 3.5l3 3L6.5 20.5l-3-3z"/><path fill="currentColor" opacity=".4" d="M5 4l3 3-1.5 1.5-3-3zM17 16l3 3-1.5 1.5-3-3z"/>',
 };
 const NO_ROLE = '<circle cx="12" cy="12" r="6" fill="currentColor" opacity=".4"/>';
 
