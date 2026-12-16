@@ -27,11 +27,7 @@ function sanitizePerks(ids: number[]): number[] {
   });
 }
 
-async function resolveValidPerks(lcu: Lcu, runes: RunePage): Promise<number[]> {
-  const base = sanitizePerks(runes.selectedPerkIds);
-  if (base.some((id) => !Number.isFinite(id) || id <= 0)) {
-    throw new Error('Invalid perk selection');
-  }
+async function repairPerksFromLcu(lcu: Lcu, runes: RunePage, currentIds: number[]): Promise<number[]> {
   try {
     const [catalogRaw, stylesRaw] = await Promise.all([
       lcu.get('/lol-perks/v1/perks').catch(() => null),
@@ -43,20 +39,17 @@ async function resolveValidPerks(lcu: Lcu, runes: RunePage): Promise<number[]> {
     const styles: RawJson[] = Array.isArray(stylesRaw) ? stylesRaw : [];
     const primaryStyle = styles.find((s) => Number(s?.id) === Number(runes.primaryStyleId));
     const subStyle = styles.find((s) => Number(s?.id) === Number(runes.subStyleId));
+    const fixed = [...currentIds];
 
-    const fixed = [...base];
-
-    // Ensure primary slots (0..3) belong to primaryStyle and exist in LCU catalog
     if (primaryStyle && Array.isArray(primaryStyle.slots)) {
       for (let i = 0; i < 4; i++) {
-        const slotPerks: number[] = (primaryStyle.slots[i]?.perks || []).map(Number).filter((id: number) => !validIds.size || validIds.has(id));
-        if (slotPerks.length && !slotPerks.includes(fixed[i])) {
-          fixed[i] = slotPerks[0];
-        }
+        const slotPerks: number[] = (primaryStyle.slots[i]?.perks || [])
+          .map(Number)
+          .filter((id: number) => !validIds.size || validIds.has(id));
+        if (slotPerks.length && !slotPerks.includes(fixed[i])) fixed[i] = slotPerks[0];
       }
     }
 
-    // Ensure secondary slots (4..5) belong to subStyle, exist, and come from different rows
     if (subStyle && Array.isArray(subStyle.slots)) {
       const subRows: number[][] = subStyle.slots
         .slice(1, 4)
@@ -64,9 +57,7 @@ async function resolveValidPerks(lcu: Lcu, runes: RunePage): Promise<number[]> {
         .filter((row: number[]) => row.length > 0);
       const row4 = subRows.findIndex((r) => r.includes(fixed[4]));
       const row5 = subRows.findIndex((r) => r.includes(fixed[5]));
-      if (row4 === -1 && subRows[0]) {
-        fixed[4] = subRows[0][0];
-      }
+      if (row4 === -1 && subRows[0]) fixed[4] = subRows[0][0];
       const actualRow4 = subRows.findIndex((r) => r.includes(fixed[4]));
       if (row5 === -1 || row5 === actualRow4) {
         const altRow = subRows.find((_, idx) => idx !== actualRow4);
@@ -74,17 +65,14 @@ async function resolveValidPerks(lcu: Lcu, runes: RunePage): Promise<number[]> {
       }
     }
 
-    // Ensure stat shards (6..8) exist in LCU catalog
     if (validIds.size) {
       for (let i = 0; i < 3; i++) {
-        if (!validIds.has(fixed[6 + i])) {
-          fixed[6 + i] = FALLBACK_SHARDS[i];
-        }
+        if (!validIds.has(fixed[6 + i])) fixed[6 + i] = FALLBACK_SHARDS[i];
       }
     }
     return fixed;
   } catch {
-    return base;
+    return currentIds;
   }
 }
 
@@ -118,16 +106,13 @@ export async function exportRunePage(
   if (!runes || !Array.isArray(runes.selectedPerkIds) || runes.selectedPerkIds.length !== 9) {
     throw new Error('Invalid rune page');
   }
-  const selectedPerkIds = await resolveValidPerks(lcu, runes);
+  const selectedPerkIds = sanitizePerks(runes.selectedPerkIds);
+  if (selectedPerkIds.some((id) => !Number.isFinite(id) || id <= 0)) {
+    throw new Error('Invalid perk selection');
+  }
 
-  const [pagesRaw, inventory] = await Promise.all([
-    lcu.get('/lol-perks/v1/pages').catch(() => []),
-    lcu.get('/lol-perks/v1/inventory').catch(() => null),
-  ]);
-  const pages: RawJson[] = Array.isArray(pagesRaw) ? pagesRaw : [];
+  const pages: RawJson[] = (await lcu.get('/lol-perks/v1/pages')) || [];
   const editablePages = pages.filter((p) => p.isEditable);
-  const ownedSlots = typeof inventory?.ownedPageCount === 'number' ? inventory.ownedPageCount : null;
-
   const body = {
     name: `${PAGE_PREFIX}: ${name}`.slice(0, 25),
     primaryStyleId: Number(runes.primaryStyleId),
@@ -152,23 +137,21 @@ export async function exportRunePage(
     }
   }
 
-  const slotsFull = ownedSlots !== null && editablePages.length >= ownedSlots;
-  if (slotsFull && !overwriteCurrent) {
-    return { status: 'noSlot' };
-  }
-
-  if (slotsFull && overwriteCurrent) {
-    const target = editablePages.find((p) => p.current) || editablePages[0];
-    if (!target) return { status: 'noSlot' };
-    await updateExistingPage(lcu, target, body);
-    return { status: 'ok' };
-  }
-
   try {
     const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
     await ensureCurrent(created);
     return { status: 'ok' };
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err ?? '');
+    if (/400|invalid|perk|style/i.test(msg)) {
+      const repaired = await repairPerksFromLcu(lcu, runes, selectedPerkIds);
+      if (repaired.some((id, i) => id !== selectedPerkIds[i])) {
+        body.selectedPerkIds = repaired;
+        const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
+        await ensureCurrent(created);
+        return { status: 'ok' };
+      }
+    }
     if (isNonSlotError(err, pages)) throw err;
     if (!overwriteCurrent) return { status: 'noSlot' };
     const target = editablePages.find((p) => p.current) || editablePages[0];
