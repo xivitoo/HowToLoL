@@ -37,6 +37,7 @@ export function BuildView() {
 
   const currentPatch = toMajorMinorPatch(data.meta?.version);
   const metaFallbackPatch = shown?.metaPatch && currentPatch && shown.metaPatch !== currentPatch ? shown.metaPatch : null;
+  const iconUrl = (rel: string | null | undefined) => (rel ? data.asset(rel) : '');
 
   const choose = async (key: 'championId' | 'enemyId') => {
     const id = await pick({ role: key === 'championId' && !isAram ? role : null, allowClear: key === 'enemyId' });
@@ -61,20 +62,20 @@ export function BuildView() {
       const subStyleId = shown.runes?.subStyleId ?? null;
       const status = await shareBuildCard({
         championName: data.champName(me.id),
-        championIcon: data.champIcon(me.id),
+        championIcon: iconUrl(me.icon),
         enemyName: enemy ? data.champName(enemy.id) : null,
-        enemyIcon: enemy ? data.champIcon(enemy.id) : null,
+        enemyIcon: enemy ? iconUrl(enemy.icon) : null,
         modeLabel: t(`role.${shown.role}`),
         classLabel: t(`class.${shown.cls}`),
         patchLabel: currentPatch ? `v${currentPatch}` : '',
         metaFallbackLabel: metaFallbackPatch ? t('build.metaFallbackPatch', { patch: metaFallbackPatch }) : null,
-        keystoneIcon: keystoneId ? data.runeIcon(keystoneId) : null,
-        subTreeIcon: subStyleId ? data.runeTreeIcon(subStyleId) : null,
-        spellIcons: shown.spells.ids.map((id) => data.spellIcon(id)),
-        starters: shown.starters.map((s) => ({ url: data.itemIcon(s.id), label: data.itemName(s.id) })),
-        boots: shown.boots ? { url: data.itemIcon(shown.boots.id), label: data.itemName(shown.boots.id) } : null,
-        core: shown.core.map((c) => ({ url: data.itemIcon(c.id), label: data.itemName(c.id) })),
-        full: shown.order.filter((id) => !shown.boots || id !== shown.boots.id).map((id) => ({ url: data.itemIcon(id), label: data.itemName(id) })),
+        keystoneIcon: keystoneId ? iconUrl(data.rune(keystoneId)?.icon) : null,
+        subTreeIcon: subStyleId ? iconUrl(data.rune(subStyleId)?.icon) : null,
+        spellIcons: shown.spells.ids.map((id) => iconUrl(data.summoner(id)?.icon)),
+        starters: shown.starters.map((s) => ({ url: iconUrl(data.item(s.id)?.icon), label: data.item(s.id)?.name || '' })),
+        boots: shown.boots ? { url: iconUrl(data.item(shown.boots.id)?.icon), label: data.item(shown.boots.id)?.name || '' } : null,
+        core: shown.core.map((c) => ({ url: iconUrl(data.item(c.id)?.icon), label: data.item(c.id)?.name || '' })),
+        full: shown.order.filter((id) => !shown.boots || id !== shown.boots.id).map((id) => ({ url: iconUrl(data.item(id)?.icon), label: data.item(id)?.name || '' })),
         labels: {
           vs: t('build.vs'),
           starters: t('build.start'),

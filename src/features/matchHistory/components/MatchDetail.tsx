@@ -10,7 +10,7 @@ import { useT } from '../../../shared/i18n/useT.ts';
 import { AccountService } from '../../account/index.ts';
 import { ClientService } from '../../client/index.ts';
 import { ItemIcon, useGameData } from '../../database/index.ts';
-import { mine, opponentOf } from '../historyModel.ts';
+import { mine } from '../historyModel.ts';
 import { MatchHistoryService } from '../MatchHistoryService.ts';
 import { GoldChart } from './GoldChart.tsx';
 import { TeamBlock } from './TeamBlock.tsx';
@@ -29,7 +29,8 @@ export function MatchDetail({ game: g }: { game: CompactGame }) {
   const me = mine(game, profile?.puuid);
   if (!me) return <p className="muted small">{t('history.noDetail')}</p>;
   const local = history.find((h) => String(h.id) === String(game.id));
-  const opp = opponentOf(game, me);
+  const opp = game.players.find((p) => p.team !== me.team && me.pos && p.pos === me.pos) || null;
+  const iconUrl = (rel: string | null | undefined) => (rel ? data.asset(rel) : '');
 
   const onShareMatch = async () => {
     try {
@@ -38,16 +39,16 @@ export function MatchDetail({ game: g }: { game: CompactGame }) {
       const status = await shareMatchCard({
         resultLabel: t(me.win ? 'history.win' : 'history.loss'),
         win: me.win,
-        queueLabel: t(`queue.${game.queueKey || 'normal'}`),
+        queueLabel: t(`queue.${game.type || 'normal'}`),
         durationLabel: fmtMinutes(game.duration),
-        championName: data.champName(me.championId),
-        championIcon: data.champIcon(me.championId),
-        opponentName: opp ? data.champName(opp.championId) : null,
-        opponentIcon: opp ? data.champIcon(opp.championId) : null,
-        kdaText: `${me.kills} / ${me.deaths} / ${me.assists}`,
+        championName: data.champName(me.champ),
+        championIcon: iconUrl(data.champ(me.champ)?.icon),
+        opponentName: opp?.champ ? data.champName(opp.champ) : null,
+        opponentIcon: opp?.champ ? iconUrl(data.champ(opp.champ)?.icon) : null,
+        kdaText: `${me.k} / ${me.d} / ${me.a}`,
         csText: `${me.cs} (${csm}/m)`,
         goldText: me.gold ? `${(me.gold / 1000).toFixed(1)}k` : undefined,
-        items: (me.items || []).filter((id) => id > 0).map((id) => data.itemIcon(id)),
+        items: (me.items || []).filter((id) => id > 0).map((id) => iconUrl(data.item(id)?.icon)),
         labels: {
           vs: t('build.vs'),
           kda: 'KDA',
