@@ -314,4 +314,4 @@ export class LcuWatcher {
   snapshot() {
     return { status: this.status, phase: this.phase, mode: this.mode, draft: this.draft, roster: this.roster };
   }
-}g
+}
