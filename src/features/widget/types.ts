@@ -1,9 +1,9 @@
 // What the main window sends the widget window: the widget's state, settings, and pre-resolved
 // live match payload so the widget process never has to load the full database into RAM.
 import type { OverlaySettings } from '../../core/settings/defaults.ts';
+import type { Rank } from '../../core/lcu/types.ts';
 import type { PlayingGame } from '../../core/live/types.ts';
 import type { GameBuild } from '../liveGame/index.ts';
-import type { RankPairData } from '../../shared/ui/RankBadge.tsx';
 
 export type PurchaseTier = 'none' | 'part' | 'full';
 
@@ -34,13 +34,18 @@ export interface WidgetOppSpell {
   cooldown: string;
 }
 
+export interface WidgetRankPair {
+  solo: Rank | null;
+  flex: Rank | null;
+}
+
 export interface WidgetOppInfo {
-  name: string;
+  name: string | null;
   championId: string;
   champName: string;
   champIconUrl: string;
-  ranks: RankPairData | null;
-  fallbackRank: string | null;
+  ranks: WidgetRankPair | null;
+  fallbackRank: Rank | null;
   items: number[];
   boughtItems: WidgetItemInfo[];
   spells: WidgetOppSpell[];

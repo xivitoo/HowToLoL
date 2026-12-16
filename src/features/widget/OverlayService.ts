@@ -7,7 +7,16 @@ import { nativeEvents, registerHotkeys, widgetWindow, windowMessages } from '../
 import { Store } from '../../shared/lib/Store.ts';
 import type { BuildService } from '../builds/index.ts';
 import type { DatabaseService, GameData } from '../database/index.ts';
-import { bought, buildForGame, isPlaying, needsStarters, nextSkill, startersCost, type GameBuild } from '../liveGame/index.ts';
+import {
+  bought,
+  buildForGame,
+  isPlaying,
+  needsStarters,
+  nextSkill,
+  startersCost,
+  type GameBuild,
+  type LiveGameService,
+} from '../liveGame/index.ts';
 import type { SettingsService } from '../settings/index.ts';
 import { COSMIC_INSIGHT_ID } from './hooks/useEnemySpellTimers.ts';
 import {
@@ -126,7 +135,7 @@ function buildWidgetPayload(data: GameData, game: PlayingGame, model: GameBuild)
     nextSkill: resolvedSkill,
     opp: resolvedOpp,
     cosmicRune: {
-      name: cosmic ? cosmic.name : 'Cosmic Insight',
+      name: cosmic?.name || 'Cosmic Insight',
       iconUrl: cosmic ? data.asset(cosmic.icon) : null,
     },
   };
