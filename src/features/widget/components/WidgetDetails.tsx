@@ -180,6 +180,8 @@ export function WidgetMatchRow({ game, model }: { game: PlayingGame; model: Game
 
   if (!objectives.length && !opp) return null;
 
+  const primaryRank = opp?.ranks ? { solo: opp.ranks.solo || opp.ranks.flex, flex: null } : null;
+
   return (
     <div className="w-match">
       {objectives.length ? (
@@ -192,7 +194,7 @@ export function WidgetMatchRow({ game, model }: { game: PlayingGame; model: Game
           <div className="w-opp">
             <ChampIcon id={opp.championId} size="xs" />
             <span className="w-opp-name">{data.champName(opp.championId)}</span>
-            <RankPair ranks={opp.ranks} fallback={opp.rank} compact />
+            <RankPair ranks={primaryRank} fallback={opp.rank} compact />
             <div className="w-opp-items">
               {bought(data, opp.items).map((id, i) => <ItemIcon key={`${id}-${i}`} id={id} nameOnly />)}
             </div>

@@ -12,7 +12,7 @@ use crate::error::{Error, Result};
 use crate::window::win32;
 
 pub const LABEL: &str = "overlay";
-const WIDTH: f64 = 700.0;
+const WIDTH: f64 = 820.0;
 const HEIGHT: f64 = 96.0;
 const SCALE: std::ops::RangeInclusive<f64> = 0.6..=1.4;
 

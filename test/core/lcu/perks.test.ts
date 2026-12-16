@@ -79,3 +79,59 @@ test('an item set replaces only the app\'s own set', async () => {
   const body = calls[calls.length - 1][2] as { itemSets: { uid: string }[] };
   assert.deepStrictEqual(body.itemSets.map((s) => s.uid), ['howtolol-103', 'mine']);
 });
+test('repairs wrong-row stat shards when LCU rejects POST with 400', async () => {
+  const calls: [string, string, unknown?][] = [];
+  const badShardsRunes = {
+    primaryStyleId: 8100,
+    subStyleId: 8200,
+    // 5011 in row 1 (invalid row) and 5008 in row 3 (invalid row)
+    selectedPerkIds: [8112, 8139, 8138, 8135, 8226, 8210, 5011, 5008, 5008],
+  };
+  let postCount = 0;
+  const lcu: Lcu = {
+    async get(endpoint) {
+      calls.push(['GET', endpoint]);
+      if (endpoint === '/lol-perks/v1/pages') return [];
+      if (endpoint === '/lol-perks/v1/styles') {
+        return [
+          {
+            id: 8100,
+            allowedSubStyles: [8200],
+            slots: [
+              { perks: [8112] },
+              { perks: [8139] },
+              { perks: [8138] },
+              { perks: [8135] },
+              { perks: [5008, 5005, 5007] },
+              { perks: [5008, 5010, 5001] },
+              { perks: [5011, 5013, 5001] },
+            ],
+          },
+          {
+            id: 8200,
+            slots: [
+              { perks: [8214] },
+              { perks: [8226] },
+              { perks: [8210] },
+              { perks: [8236] },
+            ],
+          },
+        ];
+      }
+      return [];
+    },
+    async request(method, endpoint, body) {
+      calls.push([method, endpoint, body]);
+      if (method === 'POST') {
+        postCount += 1;
+        if (postCount === 1) throw new Error('LCU 400 /lol-perks/v1/pages: Invalid selectedPerkIds');
+        return { id: 99, current: true };
+      }
+      return null;
+    },
+  };
+
+  assert.deepStrictEqual(await exportRunePage(lcu, badShardsRunes, 'Ahri'), { status: 'ok' });
+  const retriedBody = calls.at(-1)?.[2] as { selectedPerkIds: number[] };
+  assert.deepStrictEqual(retriedBody.selectedPerkIds.slice(6), [5008, 5008, 5011]);
+});

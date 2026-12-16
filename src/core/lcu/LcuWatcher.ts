@@ -11,6 +11,7 @@ import type { ClientRunePage, Draft, GameMode, LcuConnection, LcuEvent, LcuStatu
 
 const ROSTER_RETRY_MS = 5000;
 const RUNE_POLL_MS = 1500;
+const SESSION_DEBOUNCE_MS = 120;
 
 export type WatcherMessage =
   | ['lcu:status', LcuStatus] | ['lcu:phase', string] | ['lcu:mode', GameMode | null]
@@ -64,6 +65,7 @@ export class LcuWatcher {
   private myRole: Role | null = null;
   private rosterTimer: ReturnType<typeof setTimeout> | undefined;
   private runeTimer: ReturnType<typeof setTimeout> | undefined;
+  private sessionTimer: ReturnType<typeof setTimeout> | undefined;
   mastery: Record<number, number> = {};
   pickable: number[] = [];
   private runePage: RawJson = null;
@@ -83,8 +85,10 @@ export class LcuWatcher {
   stop() {
     clearTimeout(this.rosterTimer);
     clearTimeout(this.runeTimer);
+    clearTimeout(this.sessionTimer);
     this.rosterTimer = undefined;
     this.runeTimer = undefined;
+    this.sessionTimer = undefined;
   }
 
   // false only when the mode is known and unsupported (ARAM, blind pick, custom games off the Rift…).
@@ -128,6 +132,10 @@ export class LcuWatcher {
     if (uri === '/lol-champ-select/v1/session') {
       if (eventType === 'Delete') this.setDraft(null);
       else void this.refreshSession(data);
+    } else if (uri.startsWith('/lol-champ-select/v1/session/')) {
+      clearTimeout(this.sessionTimer);
+      this.sessionTimer = setTimeout(() => { void this.refreshChampSelect(); }, SESSION_DEBOUNCE_MS);
+      unrefTimer(this.sessionTimer);
     }
   }
 
@@ -135,6 +143,7 @@ export class LcuWatcher {
     this.phase = phase;
     await this.refreshMode();
     this.send('lcu:phase', phase);
+    if (phase === 'ChampSelect') void this.refreshChampSelect();
     if (phase === 'InProgress') void this.loadRoster();
     else this.setRoster(null);
     this.options.onPhase?.(phase, this.mode);
@@ -211,6 +220,7 @@ export class LcuWatcher {
       void (async () => {
         if (!this.status.connected || !this.draft) return;
         await this.refreshRunePage();
+        await this.refreshChampSelect();
         this.scheduleRunePoll();
       })();
     }, interval);

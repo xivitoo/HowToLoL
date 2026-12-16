@@ -55,12 +55,11 @@ export function WidgetNext({ game, model }: { game: PlayingGame; model: GameBuil
             <span className="gold-text">{String(next.buy.cost)}</span>
             <span className="chip plus">{t('overlay.partReady')}</span>
           </div>
-        ) : (
+        ) : why ? (
           <div className="w-next-sub">
-            <span className="gold-text">{t('live.remaining', { n: next.cost })}</span>
-            {why ? <span className="w-why">· {t(why.key, why.params)}</span> : null}
+            <span className="w-why">{t(why.key, why.params)}</span>
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

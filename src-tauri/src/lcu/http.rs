@@ -23,7 +23,7 @@ pub fn basic_auth(password: &str) -> String {
     format!("Basic {token}")
 }
 
-/// A request to the client's REST API; the body is JSON (or empty), errors carry the status.
+/// A request to the client's REST API; the body is JSON (or empty), errors carry the status and detail.
 pub async fn request(client: &Client, port: u16, password: &str, method: &str, path: &str, body: Option<Value>) -> Result<Value> {
     let method = Method::from_bytes(method.as_bytes()).map_err(|e| Error::Lcu(e.to_string()))?;
     let mut req = client
@@ -36,9 +36,20 @@ pub async fn request(client: &Client, port: u16, password: &str, method: &str, p
     let res = req.send().await?;
     let status = res.status();
     let text = res.text().await?;
-    let json = if text.is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap_or(Value::String(text)) };
+    let json = if text.is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap_or(Value::String(text.clone())) };
     if status.is_client_error() || status.is_server_error() {
-        return Err(Error::Lcu(format!("LCU {} {path}", status.as_u16())));
+        let detail = json
+            .get("message")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| text.trim().chars().take(160).collect());
+        let msg = if detail.is_empty() {
+            format!("LCU {} {path}", status.as_u16())
+        } else {
+            format!("LCU {} {path}: {detail}", status.as_u16())
+        };
+        return Err(Error::Lcu(msg));
     }
     Ok(json)
 }

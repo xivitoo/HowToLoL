@@ -21,10 +21,12 @@ const RETRY_DELAY_MS = 350;
 
 export function setupAutoDraft({ client, database, settings, manual, i18n, toast }: AutoDraftDeps) {
   let acceptedCheck = false;
-  let preselectedPickGameId: number | null = null;
+  let intentPickGameId: number | null = null;
+  let activePickGameId: number | null = null;
   let preselectedBanGameId: number | null = null;
   let banAttempts = 0;
-  let pickAttempts = 0;
+  let intentAttempts = 0;
+  let activePickAttempts = 0;
   let lastGameId: number | null = null;
   let running = false;
   let dirty = false;
@@ -39,11 +41,13 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
     const { lcu, phase, draft } = client.store.get();
     if (!lcu.connected) {
       acceptedCheck = false;
-      preselectedPickGameId = null;
+      intentPickGameId = null;
+      activePickGameId = null;
       preselectedBanGameId = null;
       lastGameId = null;
       banAttempts = 0;
-      pickAttempts = 0;
+      intentAttempts = 0;
+      activePickAttempts = 0;
       clearTimeout(retryTimer);
       return;
     }
@@ -71,7 +75,8 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
     if (lastGameId !== draft.gameId) {
       lastGameId = draft.gameId;
       banAttempts = 0;
-      pickAttempts = 0;
+      intentAttempts = 0;
+      activePickAttempts = 0;
     }
 
     if (!s.autoPreselectPick && !s.autoPreselectBan) return;
@@ -115,31 +120,44 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
       }
     }
 
-    // Preselect preferred pick during PLANNING or before locking in during BAN_PICK.
-    if (
-      s.autoPreselectPick
-      && preselectedPickGameId !== draft.gameId
-      && pickAttempts < MAX_RETRIES
-      && draft.myPickAction
-      && !me.locked
-      && !me.championId
-      && !me.hoverId
-    ) {
+    // Preselect preferred pick:
+    // - Before our pick turn (e.g. PLANNING / BAN), set pick intent via my-selection.
+    // - During our active pick turn (myPickAction.isInProgress), hover via actions/{id}.
+    if (s.autoPreselectPick && !me.locked && !me.championId) {
       const pickId = s.preferredPicks?.[myRole] || null;
       const pickChamp = pickId ? data.champ(pickId) : null;
       const pickable = client.pickable;
       const canPick = !pickable.length || (pickChamp && pickable.includes(Number(pickChamp.key)));
+
       if (pickChamp && canPick && !unavailable.has(pickChamp.id)) {
-        pickAttempts += 1;
-        try {
-          await client.lcu.request('PATCH', `/lol-champ-select/v1/session/actions/${draft.myPickAction.id}`, {
-            championId: Number(pickChamp.key),
-            completed: false,
-          });
-          preselectedPickGameId = draft.gameId;
-          toast.show(i18n.t('draft.autoPickPreselected', { champ: pickChamp.id }));
-        } catch {
-          if (pickAttempts < MAX_RETRIES) scheduleRetry();
+        if (draft.myPickAction && draft.myPickAction.isInProgress) {
+          if (activePickGameId !== draft.gameId && activePickAttempts < MAX_RETRIES && !draft.myPickAction.championId) {
+            activePickAttempts += 1;
+            try {
+              await client.lcu.request('PATCH', `/lol-champ-select/v1/session/actions/${draft.myPickAction.id}`, {
+                championId: Number(pickChamp.key),
+                completed: false,
+              });
+              activePickGameId = draft.gameId;
+              if (intentPickGameId !== draft.gameId) {
+                intentPickGameId = draft.gameId;
+                toast.show(i18n.t('draft.autoPickPreselected', { champ: pickChamp.id }));
+              }
+            } catch {
+              if (activePickAttempts < MAX_RETRIES) scheduleRetry();
+            }
+          }
+        } else if (intentPickGameId !== draft.gameId && intentAttempts < MAX_RETRIES && !me.hoverId) {
+          intentAttempts += 1;
+          try {
+            await client.lcu.request('PATCH', '/lol-champ-select/v1/session/my-selection', {
+              championId: Number(pickChamp.key),
+            });
+            intentPickGameId = draft.gameId;
+            toast.show(i18n.t('draft.autoPickPreselected', { champ: pickChamp.id }));
+          } catch {
+            if (intentAttempts < MAX_RETRIES) scheduleRetry();
+          }
         }
       }
     }

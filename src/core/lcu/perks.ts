@@ -27,7 +27,10 @@ function sanitizePerks(ids: number[]): number[] {
   });
 }
 
-async function repairPerksFromLcu(lcu: Lcu, runes: RunePage, currentIds: number[]): Promise<number[]> {
+async function repairPageFromLcu(
+  lcu: Lcu,
+  body: { name: string; primaryStyleId: number; subStyleId: number; selectedPerkIds: number[]; current: boolean },
+): Promise<boolean> {
   try {
     const [catalogRaw, stylesRaw] = await Promise.all([
       lcu.get('/lol-perks/v1/perks').catch(() => null),
@@ -37,23 +40,51 @@ async function repairPerksFromLcu(lcu: Lcu, runes: RunePage, currentIds: number[
       Array.isArray(catalogRaw) ? catalogRaw.map((p: RawJson) => Number(p?.id)).filter((id) => id > 0) : [],
     );
     const styles: RawJson[] = Array.isArray(stylesRaw) ? stylesRaw : [];
-    const primaryStyle = styles.find((s) => Number(s?.id) === Number(runes.primaryStyleId));
-    const subStyle = styles.find((s) => Number(s?.id) === Number(runes.subStyleId));
-    const fixed = [...currentIds];
+    if (!styles.length && !validIds.size) return false;
+
+    const primaryStyle = styles.find((s) => Number(s?.id) === body.primaryStyleId) || styles[0];
+    const nextPrimaryId = primaryStyle ? Number(primaryStyle.id) : body.primaryStyleId;
+
+    const allowedSubs: number[] = Array.isArray(primaryStyle?.allowedSubStyles)
+      ? primaryStyle.allowedSubStyles.map(Number).filter((id: number) => id > 0 && id !== nextPrimaryId)
+      : [];
+    let subStyle = styles.find((s) => Number(s?.id) === body.subStyleId && Number(s?.id) !== nextPrimaryId);
+    if (!subStyle || (allowedSubs.length && !allowedSubs.includes(Number(subStyle.id)))) {
+      const fallbackSubId = allowedSubs[0];
+      subStyle = styles.find((s) => Number(s?.id) === fallbackSubId)
+        || styles.find((s) => Number(s?.id) !== nextPrimaryId);
+    }
+    const nextSubId = subStyle ? Number(subStyle.id) : body.subStyleId;
+
+    const fixed = [...body.selectedPerkIds];
+    const validSlotPerks = (slot: RawJson): number[] =>
+      (slot?.perks || []).map(Number).filter((id: number) => id > 0 && (!validIds.size || validIds.has(id)));
 
     if (primaryStyle && Array.isArray(primaryStyle.slots)) {
       for (let i = 0; i < 4; i++) {
-        const slotPerks: number[] = (primaryStyle.slots[i]?.perks || [])
-          .map(Number)
-          .filter((id: number) => !validIds.size || validIds.has(id));
+        const slotPerks = validSlotPerks(primaryStyle.slots[i]);
         if (slotPerks.length && !slotPerks.includes(fixed[i])) fixed[i] = slotPerks[0];
+      }
+      for (let i = 0; i < 3; i++) {
+        const shardPerks = validSlotPerks(primaryStyle.slots[4 + i]);
+        if (shardPerks.length) {
+          if (!shardPerks.includes(fixed[6 + i])) {
+            fixed[6 + i] = shardPerks.includes(FALLBACK_SHARDS[i]) ? FALLBACK_SHARDS[i] : shardPerks[0];
+          }
+        } else if (validIds.size && !validIds.has(fixed[6 + i])) {
+          fixed[6 + i] = FALLBACK_SHARDS[i];
+        }
+      }
+    } else if (validIds.size) {
+      for (let i = 0; i < 3; i++) {
+        if (!validIds.has(fixed[6 + i])) fixed[6 + i] = FALLBACK_SHARDS[i];
       }
     }
 
     if (subStyle && Array.isArray(subStyle.slots)) {
       const subRows: number[][] = subStyle.slots
         .slice(1, 4)
-        .map((sl: RawJson) => (sl?.perks || []).map(Number).filter((id: number) => !validIds.size || validIds.has(id)))
+        .map((sl: RawJson) => validSlotPerks(sl))
         .filter((row: number[]) => row.length > 0);
       const row4 = subRows.findIndex((r) => r.includes(fixed[4]));
       const row5 = subRows.findIndex((r) => r.includes(fixed[5]));
@@ -65,14 +96,17 @@ async function repairPerksFromLcu(lcu: Lcu, runes: RunePage, currentIds: number[
       }
     }
 
-    if (validIds.size) {
-      for (let i = 0; i < 3; i++) {
-        if (!validIds.has(fixed[6 + i])) fixed[6 + i] = FALLBACK_SHARDS[i];
-      }
-    }
-    return fixed;
+    const changed = nextPrimaryId !== body.primaryStyleId
+      || nextSubId !== body.subStyleId
+      || fixed.some((id, i) => id !== body.selectedPerkIds[i]);
+    if (!changed) return false;
+
+    body.primaryStyleId = nextPrimaryId;
+    body.subStyleId = nextSubId;
+    body.selectedPerkIds = fixed;
+    return true;
   } catch {
-    return currentIds;
+    return false;
   }
 }
 
@@ -84,7 +118,7 @@ function isNonSlotError(err: unknown, pages: RawJson[]): boolean {
 
 async function updateExistingPage(lcu: Lcu, target: RawJson, body: Record<string, unknown>): Promise<void> {
   try {
-    await lcu.request('PUT', `/lol-perks/v1/pages/${target.id}`, { ...body, id: target.id });
+    await lcu.request('PUT', `/lol-perks/v1/pages/${target.id}`, { ...target, ...body, id: target.id });
     try { await lcu.request('PUT', '/lol-perks/v1/currentpage', target.id); } catch { /* ignore */ }
     return;
   } catch (putErr) {
@@ -144,9 +178,8 @@ export async function exportRunePage(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err ?? '');
     if (/400|invalid|perk|style/i.test(msg)) {
-      const repaired = await repairPerksFromLcu(lcu, runes, selectedPerkIds);
-      if (repaired.some((id, i) => id !== selectedPerkIds[i])) {
-        body.selectedPerkIds = repaired;
+      const repaired = await repairPageFromLcu(lcu, body);
+      if (repaired) {
         const created = await lcu.request('POST', '/lol-perks/v1/pages', body);
         await ensureCurrent(created);
         return { status: 'ok' };
