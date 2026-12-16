@@ -1,4 +1,4 @@
-// In-game widget: on/off, opacity, size, hotkeys and a preview to position it before a match.
+// In-game widget: on/off, sounds, opacity, size, hotkeys and a preview to position it before a match.
 import { useState } from 'react';
 import type { OverlaySettings } from '../../../core/settings/defaults.ts';
 import { useService, useStore } from '../../../shared/hooks/services.tsx';
@@ -33,6 +33,9 @@ export function OverlaySection() {
       <p className="muted small">{t('overlay.borderless')}</p>
       <SettingRow label={t('overlay.enabled')}>
         <input type="checkbox" className="toggle" checked={o.enabled} onChange={(e) => { void saveOverlay({ enabled: e.target.checked }); }} />
+      </SettingRow>
+      <SettingRow label={t('overlay.sounds')} hint={t('overlay.soundsHint')}>
+        <input type="checkbox" className="toggle" checked={o.sounds !== false} onChange={(e) => { void saveOverlay({ sounds: e.target.checked }); }} />
       </SettingRow>
       <SettingRow label={t('overlay.opacity')}>
         <div className="opacity-row">

@@ -1,5 +1,5 @@
 // Automatic neutral objective timers for the in-game overlay (Dragon/Elder, Baron Nashor,
-// Voidgrubs, Rift Herald, and Atakhan), synced with live match events and gameTime.
+// Voidgrubs, and Rift Herald), synced with live match events and gameTime.
 import { useEffect, useRef, useState } from 'react';
 import type { FeedEvent, PlayingGame } from '../../../core/live/types.ts';
 
@@ -31,10 +31,10 @@ const DRAGON_COLORS: Record<string, string> = {
 const DRAGON_INITIAL_SPAWN = 300; // 5:00
 const DRAGON_RESPAWN = 300; // 5:00
 const ELDER_RESPAWN = 360; // 6:00
-const GRUBS_INITIAL_SPAWN = 360; // 6:00
+const GRUBS_INITIAL_SPAWN = 390; // 6:30
+const GRUBS_TOTAL_COUNT = 3;
 const HERALD_INITIAL_SPAWN = 900; // 15:00
-const ATAKHAN_INITIAL_SPAWN = 1200; // 20:00
-const BARON_INITIAL_SPAWN = 1500; // 25:00
+const BARON_INITIAL_SPAWN = 1200; // 20:00
 const BARON_RESPAWN = 360; // 6:00
 const WARNING_WINDOW = 30;
 
@@ -109,12 +109,11 @@ function computeObjectives(game: PlayingGame, now: number): ObjectiveTimerItem[]
     });
   }
 
-  // 2. Top-side pit progression: Voidgrubs -> Rift Herald -> Atakhan
+  // 2. Top-side pit progression: Voidgrubs (6:30) -> Rift Herald (15:00) -> Baron Nashor (20:00)
   const totalGrubs = ally.grubs + enemy.grubs;
   const totalHeralds = ally.heralds + enemy.heralds;
-  const totalAtakhan = ally.atakhan + enemy.atakhan;
 
-  if (totalGrubs === 0 && now < HERALD_INITIAL_SPAWN) {
+  if (totalGrubs < GRUBS_TOTAL_COUNT && now < HERALD_INITIAL_SPAWN) {
     const remaining = Math.max(0, GRUBS_INITIAL_SPAWN - now);
     items.push({
       id: `grubs:${GRUBS_INITIAL_SPAWN}`,
@@ -132,16 +131,6 @@ function computeObjectives(game: PlayingGame, now: number): ObjectiveTimerItem[]
       labelKey: 'obj.heraldsShort',
       remaining,
       spawnAt: HERALD_INITIAL_SPAWN,
-      soon: remaining > 0 && remaining <= WARNING_WINDOW,
-    });
-  } else if (totalAtakhan === 0 && now < BARON_INITIAL_SPAWN + 300) {
-    const remaining = Math.max(0, ATAKHAN_INITIAL_SPAWN - now);
-    items.push({
-      id: `atakhan:${ATAKHAN_INITIAL_SPAWN}`,
-      kind: 'atakhan',
-      labelKey: 'obj.atakhanShort',
-      remaining,
-      spawnAt: ATAKHAN_INITIAL_SPAWN,
       soon: remaining > 0 && remaining <= WARNING_WINDOW,
     });
   }
@@ -171,7 +160,7 @@ function computeObjectives(game: PlayingGame, now: number): ObjectiveTimerItem[]
   return items;
 }
 
-export function useObjectiveTimers(game: PlayingGame): ObjectiveTimerItem[] {
+export function useObjectiveTimers(game: PlayingGame, soundEnabled = true): ObjectiveTimerItem[] {
   const anchorRef = useRef({ gameTime: game.gameTime, wallMs: performance.now() });
   const prevGameTimeRef = useRef(game.gameTime);
   const alertedRef = useRef(new Set<string>());
@@ -203,7 +192,7 @@ export function useObjectiveTimers(game: PlayingGame): ObjectiveTimerItem[] {
         shouldChime = true;
       }
     }
-    if (shouldChime) playObjectiveChime();
+    if (shouldChime && soundEnabled) playObjectiveChime();
   });
 
   return objectives;

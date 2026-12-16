@@ -41,6 +41,7 @@ export function Widget({ update }: { update: WidgetUpdate }) {
   const moveButton = useRef<HTMLSpanElement>(null);
   const lastAlertKey = useRef('');
   const { state, game, model } = update;
+  const soundEnabled = update.overlay.sounds !== false;
   const ready = !!(game && model && data);
   const alert = ready ? purchaseAlert(data, game, model) : { key: '', tier: 'none' as PurchaseTier };
 
@@ -50,10 +51,10 @@ export function Widget({ update }: { update: WidgetUpdate }) {
       el.classList.remove('pulse');
       void el.offsetWidth;
       el.classList.add('pulse');
-      playBuyChime(alert.tier);
+      if (soundEnabled) playBuyChime(alert.tier);
     }
     lastAlertKey.current = alert.key;
-  }, [alert.key, alert.tier]);
+  }, [alert.key, alert.tier, soundEnabled]);
 
   useEffect(() => {
     requestAnimationFrame(() => {
@@ -79,7 +80,7 @@ export function Widget({ update }: { update: WidgetUpdate }) {
               {move}
             </div>
           </div>
-          <WidgetMatchRow game={game} model={model} />
+          <WidgetMatchRow game={game} model={model} soundEnabled={soundEnabled} />
         </>
       ) : (
         <div className="w-top">

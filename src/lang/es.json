@@ -8,6 +8,8 @@
   "nav.settings": "Ajustes",
   "overlay.objUp": "Vivo",
   "overlay.objSpawnAt": "Aparece al {time}",
+  "overlay.sounds": "Sonidos de aviso",
+  "overlay.soundsHint": "Reproduce un aviso sonoro cuando te alcanza el oro para un objeto o va a aparecer un objetivo.",
   "overlay.objSoonHint": "Prepara visión antes de que aparezca el objetivo.",
   "role.ARAM": "ARAM",
   "build.enemyAram": "Enemigo prioritario",

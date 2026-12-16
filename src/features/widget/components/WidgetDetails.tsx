@@ -173,10 +173,10 @@ export function WidgetBuildRow({ game, model }: { game: PlayingGame; model: Game
   );
 }
 
-export function WidgetMatchRow({ game, model }: { game: PlayingGame; model: GameBuild }) {
+export function WidgetMatchRow({ game, model, soundEnabled = true }: { game: PlayingGame; model: GameBuild; soundEnabled?: boolean }) {
   const data = useGameData();
   const { opp } = model;
-  const objectives = useObjectiveTimers(game);
+  const objectives = useObjectiveTimers(game, soundEnabled);
 
   if (!objectives.length && !opp) return null;
 

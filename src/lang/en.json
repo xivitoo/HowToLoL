@@ -10,6 +10,8 @@
   "role.ARAM": "ARAM",
   "build.enemyAram": "Priority enemy",
   "build.metaFallbackPatch": "Meta v{patch}",
+  "overlay.sounds": "Alert sounds",
+  "overlay.soundsHint": "Plays a chime when you can afford an item or before a neutral objective spawns.",
   "build.metaFallbackHint": "Using high-elo stats from patch {patch} while patch {current} data accumulates.",
   "build.shareCard": "Share card",
   "build.cardCopied": "Card copied to clipboard — paste it anywhere with Ctrl+V.",

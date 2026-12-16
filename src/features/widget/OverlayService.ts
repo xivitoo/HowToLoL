@@ -60,7 +60,10 @@ export class OverlayService {
     const active = isPlaying(game) && !game.demo && !game.result;
     const s = this.store.get();
     if (active !== s.gameActive) {
-      this.store.set({ gameActive: active, ...(active ? {} : { userHidden: false, moveMode: s.preview }) });
+      this.store.set({ gameActive: active, preview: false, moveMode: false, userHidden: false });
+      this.update();
+    } else if (!active && !s.preview && s.moveMode) {
+      this.store.set({ moveMode: false });
       this.update();
     }
     await this.push();
@@ -101,7 +104,9 @@ export class OverlayService {
   }
 
   toggleMove() {
-    const moveMode = !this.store.get().moveMode;
+    const s = this.store.get();
+    if (!s.gameActive && !s.preview && !s.moveMode) return;
+    const moveMode = !s.moveMode;
     this.store.set({ moveMode, ...(moveMode ? { userHidden: false } : {}) });
     this.update();
   }

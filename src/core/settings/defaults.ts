@@ -6,6 +6,7 @@ export const PROFILE_KEYS = ['pool', 'counterOverrides', 'preferredPicks', 'pref
 
 export interface OverlaySettings {
   enabled: boolean;
+  sounds: boolean;
   opacity: number;
   // Size of the widget, 1 = 100%.
   scale: number;
@@ -57,6 +58,7 @@ export const DEFAULTS: SettingsData = {
   flashOnD: true,
   overlay: {
     enabled: true,
+    sounds: true,
     opacity: 0.92,
     scale: 1,
     bounds: null,
