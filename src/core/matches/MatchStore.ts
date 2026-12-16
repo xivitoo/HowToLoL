@@ -1,9 +1,11 @@
 // The account's own games, cached in matches.json of its profile folder: finished games never
-// change, so each one is downloaded only once.
+// change, so each one is downloaded only once. Per-minute gold timelines are kept for the
+// newest games to bound disk and RAM usage.
 import { joinPath, queueWrite, readJson, type Storage } from '../shared/storage.ts';
 import type { CompactGame } from './types.ts';
 
 const LIMIT = 1000;
+const TIMELINE_LIMIT = 50;
 
 export class MatchStore {
   private readonly storage: Storage | null;
@@ -25,6 +27,7 @@ export class MatchStore {
     if (saved) {
       this.games = saved.games || [];
       this.lastSync = saved.lastSync || null;
+      this.compactOlderTimelines();
     }
     return this;
   }
@@ -43,7 +46,17 @@ export class MatchStore {
     }
     this.games.sort((a, b) => b.created - a.created);
     this.games = this.games.slice(0, LIMIT);
+    this.compactOlderTimelines();
     return added;
+  }
+
+  private compactOlderTimelines() {
+    for (let i = TIMELINE_LIMIT; i < this.games.length; i++) {
+      if (this.games[i].gold) {
+        const { gold: _dropped, ...rest } = this.games[i];
+        this.games[i] = rest;
+      }
+    }
   }
 
   save(): Promise<void> {

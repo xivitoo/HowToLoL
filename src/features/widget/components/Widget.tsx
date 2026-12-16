@@ -3,9 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { widgetWindow } from '../../../platform/index.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
-import { useMaybeGameData } from '../../database/index.ts';
-import type { WidgetUpdate } from '../types.ts';
-import { purchaseAlert, WidgetNext, type PurchaseTier } from './WidgetNext.tsx';
+import type { PurchaseTier, WidgetUpdate } from '../types.ts';
+import { WidgetNext } from './WidgetNext.tsx';
 import { WidgetBuildRow, WidgetMatchRow } from './WidgetDetails.tsx';
 import { WidgetSize } from './WidgetSize.tsx';
 
@@ -35,15 +34,15 @@ function playBuyChime(tier: PurchaseTier) {
 
 export function Widget({ update }: { update: WidgetUpdate }) {
   const t = useT();
-  const data = useMaybeGameData();
   const ref = useRef<HTMLDivElement>(null);
   const controls = useRef<HTMLDivElement>(null);
   const moveButton = useRef<HTMLSpanElement>(null);
   const lastAlertKey = useRef('');
-  const { state, game, model } = update;
+  const lastLayoutSig = useRef('');
+  const { state, game, payload } = update;
   const soundEnabled = update.overlay.sounds !== false;
-  const ready = !!(game && model && data);
-  const alert = ready ? purchaseAlert(data, game, model) : { key: '', tier: 'none' as PurchaseTier };
+  const ready = !!(game && payload);
+  const alert = payload ? payload.alert : { key: '', tier: 'none' as PurchaseTier };
 
   useEffect(() => {
     const el = ref.current;
@@ -57,13 +56,18 @@ export function Widget({ update }: { update: WidgetUpdate }) {
   }, [alert.key, alert.tier, soundEnabled]);
 
   useEffect(() => {
-    requestAnimationFrame(() => {
+    const id = requestAnimationFrame(() => {
       if (!ref.current) return;
       const height = ref.current.offsetHeight + 12;
+      const controlsTop = controls.current ? controls.current.getBoundingClientRect().top : height;
       const b = moveButton.current?.getBoundingClientRect();
-      const button: [number, number, number, number] = b ? [b.left, b.top, b.width, b.height] : [0, 0, 0, 0];
-      void widgetWindow.resize(height, controls.current ? controls.current.getBoundingClientRect().top : height, button);
+      const button: [number, number, number, number] = b ? [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)] : [0, 0, 0, 0];
+      const sig = `${height}:${Math.round(controlsTop)}:${button.join(',')}`;
+      if (sig === lastLayoutSig.current) return;
+      lastLayoutSig.current = sig;
+      void widgetWindow.resize(height, controlsTop, button);
     });
+    return () => cancelAnimationFrame(id);
   });
 
   const move = <span ref={moveButton} className={`w-move ${state.moveMode ? 'on' : ''}`} title={t('overlay.moveButton')}>✥</span>;
@@ -73,14 +77,14 @@ export function Widget({ update }: { update: WidgetUpdate }) {
       {ready ? (
         <>
           <div className="w-top">
-            <WidgetNext game={game} model={model} />
-            <WidgetBuildRow game={game} model={model} />
+            <WidgetNext payload={payload} />
+            <WidgetBuildRow payload={payload} />
             <div className="w-right">
-              <span className="gold-text w-gold">{t('common.gold', { n: game.me.gold })}</span>
+              <span className="gold-text w-gold">{t('common.gold', { n: payload.gold })}</span>
               {move}
             </div>
           </div>
-          <WidgetMatchRow game={game} model={model} soundEnabled={soundEnabled} />
+          <WidgetMatchRow game={game} payload={payload} soundEnabled={soundEnabled} />
         </>
       ) : (
         <div className="w-top">

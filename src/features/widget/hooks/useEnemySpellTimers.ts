@@ -69,7 +69,7 @@ export function useEnemySpellTimers(game: PlayingGame) {
         return changed ? next : prev;
       });
       setTick((n) => n + 1);
-    }, 250);
+    }, 500);
     return () => clearInterval(id);
   }, [hasActiveTimers]);
 

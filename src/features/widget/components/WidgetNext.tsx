@@ -1,58 +1,46 @@
 // The widget's primary slot: starting items before the first purchase, or the next item
 // with remaining gold, affordable sub-component alert, and main reason.
-import type { PlayingGame } from '../../../core/live/types.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
-import { ItemIcon, useGameData } from '../../database/index.ts';
-import { needsStarters, startersCost, type GameBuild } from '../../liveGame/index.ts';
+import type { WidgetPayload } from '../types.ts';
+import { WidgetItemBadge } from './WidgetDetails.tsx';
 
-export type PurchaseTier = 'none' | 'part' | 'full';
-
-export interface PurchaseAlert {
-  key: string;
-  tier: PurchaseTier;
-}
-
-export function WidgetNext({ game, model }: { game: PlayingGame; model: GameBuild }) {
+export function WidgetNext({ payload }: { payload: WidgetPayload }) {
   const t = useT();
-  const data = useGameData();
-  const { build } = model;
-  if (needsStarters(data, game)) {
-    const cost = startersCost(data, build);
+  if (payload.needsStarters) {
     return (
-      <div className={`w-next ${cost <= game.me.gold ? 'afford' : ''}`}>
+      <div className={`w-next ${payload.startersCost <= payload.gold ? 'afford' : ''}`}>
         <div className="w-starters">
-          {build.starters.map((s) => <ItemIcon key={s.id} id={s.id} count={s.count} nameOnly />)}
+          {payload.starters.map((s) => <WidgetItemBadge key={s.id} item={s} />)}
         </div>
         <div className="w-next-info">
           <div className="w-next-head">
             <span className="w-next-name">{t('live.starters')}</span>
-            <span className={`chip ${cost <= game.me.gold ? 'plus' : ''}`}>{t('common.gold', { n: cost })}</span>
+            <span className={`chip ${payload.startersCost <= payload.gold ? 'plus' : ''}`}>{t('common.gold', { n: payload.startersCost })}</span>
           </div>
         </div>
       </div>
     );
   }
-  const next = build.next;
-  const it = next ? data.item(next.id) : null;
-  if (!next || !it) return <div className="w-muted">{t('live.buildDone')}</div>;
-  const missing = next.cost - game.me.gold;
-  const buy = next.buy && next.buy.id !== next.id ? data.item(next.buy.id) : null;
-  const why = next.reasons && next.reasons[0];
+  const next = payload.nextItem;
+  if (!next) return <div className="w-muted">{t('live.buildDone')}</div>;
+  const missing = payload.missingGold;
+  const buy = payload.buyPart;
+  const why = payload.why;
   return (
     <div className={`w-next ${missing <= 0 ? 'afford' : ''}`}>
-      <ItemIcon id={it.id} nameOnly />
+      <WidgetItemBadge item={next} />
       <div className="w-next-info">
         <div className="w-next-head">
-          <span className="w-next-name">{it.name}</span>
+          <span className="w-next-name">{next.name}</span>
           <span className={`chip ${missing <= 0 ? 'plus' : ''}`}>
             {missing <= 0 ? t('overlay.canAfford') : t('live.missingGold', { n: missing })}
           </span>
         </div>
-        {buy && next.buy ? (
+        {buy ? (
           <div className="w-buy-inline">
-            <ItemIcon id={buy.id} nameOnly />
-            <span>{buy.name}</span>
-            <span className="gold-text">{String(next.buy.cost)}</span>
+            <WidgetItemBadge item={buy.item} />
+            <span>{buy.item.name}</span>
+            <span className="gold-text">{String(buy.cost)}</span>
             <span className="chip plus">{t('overlay.partReady')}</span>
           </div>
         ) : why ? (
@@ -63,15 +51,4 @@ export function WidgetNext({ game, model }: { game: PlayingGame; model: GameBuil
       </div>
     </div>
   );
-}
-
-export function purchaseAlert(data: ReturnType<typeof useGameData>, game: PlayingGame, model: GameBuild): PurchaseAlert {
-  if (needsStarters(data, game)) {
-    return startersCost(data, model.build) <= game.me.gold ? { key: 'starters', tier: 'full' } : { key: '', tier: 'none' };
-  }
-  const next = model.build.next;
-  if (!next || !data.item(next.id)) return { key: '', tier: 'none' };
-  if (next.cost - game.me.gold <= 0) return { key: `full:${next.id}`, tier: 'full' };
-  if (next.buy && next.buy.id !== next.id) return { key: `part:${next.id}:${next.buy.id}`, tier: 'part' };
-  return { key: '', tier: 'none' };
 }

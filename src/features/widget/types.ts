@@ -1,8 +1,67 @@
-// What the main window sends the widget window: the widget's state, the settings it shows and
-// the live game with its build (computed in the main window, where the history lives).
+// What the main window sends the widget window: the widget's state, settings, and pre-resolved
+// live match payload so the widget process never has to load the full database into RAM.
 import type { OverlaySettings } from '../../core/settings/defaults.ts';
 import type { PlayingGame } from '../../core/live/types.ts';
 import type { GameBuild } from '../liveGame/index.ts';
+import type { RankPairData } from '../../shared/ui/RankBadge.tsx';
+
+export type PurchaseTier = 'none' | 'part' | 'full';
+
+export interface PurchaseAlert {
+  key: string;
+  tier: PurchaseTier;
+}
+
+export interface WidgetItemInfo {
+  id: number;
+  name: string;
+  iconUrl: string;
+  count?: number;
+}
+
+export interface WidgetSkillInfo {
+  key: string;
+  level: number;
+  name: string;
+  iconUrl: string | null;
+}
+
+export interface WidgetOppSpell {
+  id: number;
+  slot: number;
+  name: string;
+  iconUrl: string;
+  cooldown: string;
+}
+
+export interface WidgetOppInfo {
+  name: string;
+  championId: string;
+  champName: string;
+  champIconUrl: string;
+  ranks: RankPairData | null;
+  fallbackRank: string | null;
+  items: number[];
+  boughtItems: WidgetItemInfo[];
+  spells: WidgetOppSpell[];
+}
+
+export interface WidgetPayload {
+  gold: number;
+  gameTime: number;
+  needsStarters: boolean;
+  startersCost: number;
+  starters: WidgetItemInfo[];
+  nextItem: WidgetItemInfo | null;
+  missingGold: number;
+  buyPart: { item: WidgetItemInfo; cost: number } | null;
+  why: { key: string; params?: Record<string, string | number> } | null;
+  alert: PurchaseAlert;
+  buildStrip: { item: WidgetItemInfo; owned: boolean }[];
+  nextSkill: WidgetSkillInfo | null;
+  opp: WidgetOppInfo | null;
+  cosmicRune: { name: string; iconUrl: string | null };
+}
 
 export interface WidgetState {
   gameActive: boolean;
@@ -18,6 +77,7 @@ export interface WidgetUpdate {
   overlay: OverlaySettings;
   game: PlayingGame | null;
   model: GameBuild | null;
+  payload: WidgetPayload | null;
 }
 
 export const WIDGET_UPDATE = 'widget:update';

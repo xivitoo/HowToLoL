@@ -20,6 +20,8 @@ import { createServices } from './services.ts';
 
 export interface StartedApp { registry: ServiceRegistry; version: string }
 
+const BACKGROUND_SYNC_DELAY_MS = 3000;
+
 export async function startApp(): Promise<StartedApp> {
   const dev = await devOptions();
   const r = createServices(dev);
@@ -38,20 +40,26 @@ export async function startApp(): Promise<StartedApp> {
   const { language, leagueDir, alwaysOnTop } = settings.value;
   i18n.setLanguage(language);
   try {
-    await database.load(language);
+    await Promise.all([
+      database.load(language),
+      account.restoreLastPlayed().catch(() => undefined),
+    ]);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     throw new Error(`Database failed to load (${language}): ${detail}`);
   }
-  void database.refreshMetaBuilds().then((updated) => {
-    if (updated && client.phase !== 'InProgress') overlay.reload();
-  });
-  void database.autoUpdate().then((updated) => {
-    if (updated && client.phase !== 'InProgress') overlay.reload();
-  });
-  try {
-    await account.restoreLastPlayed();
-  } catch { /* fresh install or unreadable history */ }
+
+  const bgTimer = setTimeout(() => {
+    void database.refreshMetaBuilds().then((updated) => {
+      if (updated) overlay.refresh();
+    });
+    void database.autoUpdate().then((updated) => {
+      if (updated) overlay.refresh();
+    });
+  }, BACKGROUND_SYNC_DELAY_MS);
+  if (typeof bgTimer === 'object' && 'unref' in bgTimer && typeof bgTimer.unref === 'function') {
+    bgTimer.unref();
+  }
 
   // Automatically syncs the adapted Item Set into the LoL client shop at match start, on lane-swap, or when build adapts.
   let syncedItemSetKey = '';
@@ -84,8 +92,7 @@ export async function startApp(): Promise<StartedApp> {
     if ('leagueDir' in patch) client.start(next.leagueDir);
     if ('language' in patch) {
       i18n.setLanguage(next.language);
-      void database.load(next.language);
-      overlay.reload();
+      void database.load(next.language).then(() => overlay.refresh());
     }
   });
 

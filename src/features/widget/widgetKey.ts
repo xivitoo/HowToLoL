@@ -1,8 +1,9 @@
-// What the widget's build depends on: position, lane opponent override, items, level, gold (by 50),
-// the enemies' ranks and all that the build itself reads from both teams.
+// Compact primitive cache key for the widget's build inputs (avoids JSON.stringify allocations).
 import type { PlayingGame } from '../../core/live/types.ts';
-import { buildInputs } from '../liveGame/index.ts';
 
 export function widgetKey(game: PlayingGame, oppOverride: string | null = null): string {
-  return JSON.stringify([game.me.position, oppOverride, game.me.items, game.me.hiddenBoots, game.me.level, Math.floor(game.me.gold / 50), game.enemies.map((e) => e.rank), buildInputs(game)]);
+  const hb = game.me.hiddenBoots ? `${game.me.hiddenBoots.id ?? ''}:${game.me.hiddenBoots.finished ? 1 : 0}` : '';
+  const enemies = game.enemies.map((e) => `${e.championId}:${e.position || ''}:${e.level}:${e.rank || ''}:${e.items.join(',')}:${e.scores?.kills ?? 0}/${e.scores?.deaths ?? 0}/${e.scores?.assists ?? 0}`).join(';');
+  const allies = game.allies.map((a) => `${a.championId}:${a.items.join(',')}`).join(';');
+  return `${game.me.championId}|${game.me.position || ''}|${oppOverride || ''}|${game.me.items.join(',')}|${hb}|${game.me.level}|${Math.floor(game.me.gold / 50)}|${enemies}|${allies}`;
 }

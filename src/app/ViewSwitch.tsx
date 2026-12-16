@@ -4,8 +4,8 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import { useService, useStore } from '../shared/hooks/services.tsx';
 import { Navigator } from '../shared/lib/Navigator.ts';
 import { TooltipController } from '../shared/ui/overlays/TooltipController.ts';
-import { ClientService } from '../features/client/index.ts';
-import { useMaybeGameData } from '../features/database/index.ts';
+import { ClientService } from '../features/client/ClientService.ts';
+import { useMaybeGameData } from '../features/database/hooks/useGameData.ts';
 
 const BuildView = lazy(() => import('../features/builds/views/BuildView.tsx').then((m) => ({ default: m.BuildView })));
 const DraftView = lazy(() => import('../features/champSelect/views/DraftView.tsx').then((m) => ({ default: m.DraftView })));

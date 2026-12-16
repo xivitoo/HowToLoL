@@ -28,8 +28,16 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
+    cssMinify: true,
     chunkSizeWarningLimit: 2000,
-    rollupOptions: { input: { main: 'index.html', overlay: 'overlay.html' } },
+    rollupOptions: {
+      input: { main: 'index.html', overlay: 'overlay.html' },
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) return 'vendor-react';
+        },
+      },
+    },
   },
   server: {
     hmr: process.env.DISABLE_HMR !== 'true',

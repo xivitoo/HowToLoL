@@ -11,9 +11,11 @@ import type { MatchHistoryService } from '../matchHistory/index.ts';
 import type { SettingsService } from '../settings/index.ts';
 
 const RETRY_MS = 5000;
+const HISTORY_SYNC_DELAY_MS = 2500;
 
 export class AccountService {
   readonly store = new Store<{ profile: Account | null }>({ profile: null });
+  private syncTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly storage: Storage,
@@ -63,6 +65,9 @@ export class AccountService {
       level: me.summonerLevel || null, icon: me.profileIconId || null,
       ranks: ranked ? { solo: rankFrom(ranked, 'RANKED_SOLO_5x5'), flex: rankFrom(ranked, 'RANKED_FLEX_SR') } : null,
     });
-    void this.history.refresh();
+    clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => {
+      if (this.client.connected) void this.history.refresh();
+    }, HISTORY_SYNC_DELAY_MS);
   }
 }

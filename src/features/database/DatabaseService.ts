@@ -55,8 +55,6 @@ export class DatabaseService {
   private readonly i18n: I18nService;
   private source: DatabaseSource | null = null;
   private currentLang = 'en';
-  private currentTexts: DbTexts | null = null;
-  private currentIconUrl: ((rel: string) => string) | null = null;
   private updating: Promise<DbMeta> | null = null;
   private refreshingMeta: Promise<boolean> | null = null;
 
@@ -90,8 +88,6 @@ export class DatabaseService {
     const texts: DbTexts = JSON.parse(textsJson || (await read('texts/en.json')) || '{"champions":{},"items":{},"runes":{},"summoners":{}}');
     const source = this.source;
     const iconUrl = (rel: string) => assetUrl(folders, source, rel);
-    this.currentTexts = texts;
-    this.currentIconUrl = iconUrl;
     const data = new GameData(db, texts, iconUrl);
     this.store.set({ data, loaded: true });
     this.i18n.setChampionNames((id) => data.champName(id));
@@ -142,11 +138,7 @@ export class DatabaseService {
         }
         if (current && Date.parse(parsed.generatedAt) <= Date.parse(current.generatedAt)) return false;
         await writeUserMetaBuilds(JSON.stringify(parsed));
-        if (this.data && this.currentTexts && this.currentIconUrl) {
-          const nextDb = { ...this.data.db, metaBuilds: parsed };
-          const nextData = new GameData(nextDb, this.currentTexts, this.currentIconUrl);
-          this.store.set({ data: nextData });
-        }
+        if (this.data) await this.load(this.currentLang);
         return true;
       } catch {
         return false;

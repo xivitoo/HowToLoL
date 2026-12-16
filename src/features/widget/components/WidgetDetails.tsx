@@ -1,14 +1,11 @@
 // The widget's horizontal build strip, next skill badge, neutral objective timers,
-// and lane opponent items + summoner cooldowns.
+// and lane opponent items + summoner cooldowns (using pre-resolved payload data).
 import type { LivePlayer, PlayingGame } from '../../../core/live/types.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
 import { useTooltip } from '../../../shared/ui/overlays/useTooltip.ts';
 import { RankPair } from '../../../shared/ui/RankBadge.tsx';
-import { ChampIcon, ItemIcon, useGameData } from '../../database/index.ts';
-import { bought, nextSkill, type GameBuild } from '../../liveGame/index.ts';
 import {
   baseSpellCooldown,
-  COSMIC_INSIGHT_ID,
   effectiveSpellCooldown,
   formatCooldown,
   hasLucidityBoots,
@@ -19,6 +16,17 @@ import {
   useObjectiveTimers,
   type ObjectiveTimerItem,
 } from '../hooks/useObjectiveTimers.ts';
+import type { WidgetItemInfo, WidgetOppInfo, WidgetOppSpell, WidgetPayload } from '../types.ts';
+
+export function WidgetItemBadge({ item }: { item: WidgetItemInfo }) {
+  const tooltip = useTooltip(() => <div className="tt-name">{item.name}</div>);
+  return (
+    <div className="item-icon" data-tip={item.name} {...tooltip}>
+      <img src={item.iconUrl} alt={item.name} />
+      {item.count && item.count > 1 ? <span className="count">{String(item.count)}</span> : null}
+    </div>
+  );
+}
 
 function ObjectivePill({ item }: { item: ObjectiveTimerItem }) {
   const t = useT();
@@ -45,29 +53,26 @@ function ObjectivePill({ item }: { item: ObjectiveTimerItem }) {
 }
 
 function EnemySpellButton({
-  spellId,
+  spell,
   remaining,
   effectiveCd,
   onToggle,
 }: {
-  spellId: number;
+  spell: WidgetOppSpell;
   remaining: number;
   effectiveCd: number;
   onToggle: () => void;
 }) {
   const t = useT();
-  const data = useGameData();
-  const spell = data.summoner(spellId);
   const onCd = remaining > 0;
-  const tooltip = useTooltip(spell ? () => (
+  const tooltip = useTooltip(() => (
     <div>
       <h4>{spell.name}</h4>
       <div className="tt-cost">{`${effectiveCd}s`}</div>
       <div>{t(onCd ? 'overlay.spellResetHint' : 'overlay.spellStartHint')}</div>
     </div>
-  ) : null);
+  ));
 
-  if (!spell) return null;
   return (
     <button
       type="button"
@@ -76,19 +81,25 @@ function EnemySpellButton({
       onClick={onToggle}
       {...tooltip}
     >
-      <img src={data.asset(spell.icon)} alt={spell.name} />
+      <img src={spell.iconUrl} alt={spell.name} />
       <span>{onCd ? formatCooldown(remaining) : t('overlay.spellReady')}</span>
     </button>
   );
 }
 
-function CosmicInsightToggle({ active, onToggle }: { active: boolean; onToggle: () => void }) {
+function CosmicInsightToggle({
+  rune,
+  active,
+  onToggle,
+}: {
+  rune: { name: string; iconUrl: string | null };
+  active: boolean;
+  onToggle: () => void;
+}) {
   const t = useT();
-  const data = useGameData();
-  const rune = data.rune(COSMIC_INSIGHT_ID);
   const tooltip = useTooltip(() => (
     <div>
-      <h4>{rune ? rune.name : 'Cosmic Insight'}</h4>
+      <h4>{rune.name}</h4>
       <div>{t('overlay.cosmicHint')}</div>
     </div>
   ));
@@ -101,71 +112,70 @@ function CosmicInsightToggle({ active, onToggle }: { active: boolean; onToggle: 
       onClick={onToggle}
       {...tooltip}
     >
-      {rune ? <img src={data.asset(rune.icon)} alt={rune.name} /> : null}
+      {rune.iconUrl ? <img src={rune.iconUrl} alt={rune.name} /> : null}
       <span>+18</span>
     </button>
   );
 }
 
-function OpponentSpellsRow({ opp, gameTime }: { opp: LivePlayer; gameTime: number }) {
-  const data = useGameData();
+function OpponentSpellsRow({
+  opp,
+  gameTime,
+  cosmicRune,
+}: {
+  opp: WidgetOppInfo;
+  gameTime: number;
+  cosmicRune: { name: string; iconUrl: string | null };
+}) {
   const game = { gameTime } as PlayingGame;
+  const playerRef = { name: opp.name, championId: opp.championId } as LivePlayer;
   const { remainingFor, toggleSpell, hasCosmic, toggleCosmic } = useEnemySpellTimers(game);
   const lucidity = hasLucidityBoots(opp.items);
-  const cosmic = hasCosmic(opp);
-  const spells = opp.spells
-    .map((id, slot) => ({ id, slot }))
-    .filter((entry): entry is { id: number; slot: number } => typeof entry.id === 'number' && entry.id > 0);
+  const cosmic = hasCosmic(playerRef);
 
-  if (!spells.length) return null;
+  if (!opp.spells.length) return null;
   return (
     <div className="w-opp-spells">
-      {spells.map(({ id, slot }) => {
-        const spell = data.summoner(id);
-        const baseCd = baseSpellCooldown(id, spell?.cooldown || '300', gameTime);
+      {opp.spells.map((spell) => {
+        const baseCd = baseSpellCooldown(spell.id, spell.cooldown, gameTime);
         const effectiveCd = effectiveSpellCooldown(baseCd, lucidity, cosmic);
         return (
           <EnemySpellButton
-            key={`${id}-${slot}`}
-            spellId={id}
-            remaining={remainingFor(opp, slot)}
+            key={`${spell.id}-${spell.slot}`}
+            spell={spell}
+            remaining={remainingFor(playerRef, spell.slot)}
             effectiveCd={effectiveCd}
-            onToggle={() => toggleSpell(opp, slot, effectiveCd)}
+            onToggle={() => toggleSpell(playerRef, spell.slot, effectiveCd)}
           />
         );
       })}
-      <CosmicInsightToggle active={cosmic} onToggle={() => toggleCosmic(opp)} />
+      <CosmicInsightToggle rune={cosmicRune} active={cosmic} onToggle={() => toggleCosmic(playerRef)} />
     </div>
   );
 }
 
-export function WidgetBuildRow({ game, model }: { game: PlayingGame; model: GameBuild }) {
+export function WidgetBuildRow({ payload }: { payload: WidgetPayload }) {
   const t = useT();
-  const data = useGameData();
-  const { build, fullIds } = model;
-  const owned = new Set(model.owned);
-  const skill = nextSkill(build, game);
-  const champ = data.champ(game.me.championId);
-  const spell = skill && champ ? (skill.key === 'R' ? champ.spells[3] : champ.spells.find((s) => s.key === skill.key)) : null;
+  const skill = payload.nextSkill;
 
   return (
     <div className="w-build-cluster">
       <div className="w-strip">
-        {fullIds.map((id, i) => (
-          <div key={`${id}-${i}`} className={owned.has(id) ? 'owned' : ''}>
-            <ItemIcon id={id} nameOnly />
+        {payload.buildStrip.map(({ item, owned }, i) => (
+          <div key={`${item.id}-${i}`} className={owned ? 'owned' : ''}>
+            <WidgetItemBadge item={item} />
           </div>
         ))}
       </div>
-      {skill && champ ? (
-        <div className="w-skill" title={spell ? `${skill.key} — ${spell.name}` : skill.key}>
+      {skill ? (
+        <div className="w-skill" title={`${skill.key} — ${skill.name}`}>
           <div className="skill-key">
-            {spell ? <img src={data.asset(spell.icon)} alt={skill.key} /> : null}
+            {skill.iconUrl ? <img src={skill.iconUrl} alt={skill.key} /> : null}
             <span>{skill.key}</span>
           </div>
           <div className="w-skill-meta">
             <span className="w-skill-lvl">{t('overlay.nextSkill', { level: skill.level })}</span>
-            <strong>{spell ? spell.name : skill.key}</strong>
+            <strong>{skill.name}</strong>
           </div>
         </div>
       ) : null}
@@ -173,14 +183,11 @@ export function WidgetBuildRow({ game, model }: { game: PlayingGame; model: Game
   );
 }
 
-export function WidgetMatchRow({ game, model, soundEnabled = true }: { game: PlayingGame; model: GameBuild; soundEnabled?: boolean }) {
-  const data = useGameData();
-  const { opp } = model;
+export function WidgetMatchRow({ game, payload, soundEnabled = true }: { game: PlayingGame; payload: WidgetPayload; soundEnabled?: boolean }) {
+  const { opp } = payload;
   const objectives = useObjectiveTimers(game, soundEnabled);
 
   if (!objectives.length && !opp) return null;
-
-  const primaryRank = opp?.ranks ? { solo: opp.ranks.solo || opp.ranks.flex, flex: null } : null;
 
   return (
     <div className="w-match">
@@ -192,14 +199,16 @@ export function WidgetMatchRow({ game, model, soundEnabled = true }: { game: Pla
       {opp ? (
         <div className="w-opp-group">
           <div className="w-opp">
-            <ChampIcon id={opp.championId} size="xs" />
-            <span className="w-opp-name">{data.champName(opp.championId)}</span>
-            <RankPair ranks={primaryRank} fallback={opp.rank} compact />
+            <div className="champ-icon xs" title={opp.champName}>
+              {opp.champIconUrl ? <img src={opp.champIconUrl} alt={opp.champName} /> : '+'}
+            </div>
+            <span className="w-opp-name">{opp.champName}</span>
+            <RankPair ranks={opp.ranks} fallback={opp.fallbackRank} compact />
             <div className="w-opp-items">
-              {bought(data, opp.items).map((id, i) => <ItemIcon key={`${id}-${i}`} id={id} nameOnly />)}
+              {opp.boughtItems.map((item, i) => <WidgetItemBadge key={`${item.id}-${i}`} item={item} />)}
             </div>
           </div>
-          <OpponentSpellsRow opp={opp} gameTime={game.gameTime} />
+          <OpponentSpellsRow opp={opp} gameTime={game.gameTime} cosmicRune={payload.cosmicRune} />
         </div>
       ) : null}
     </div>
