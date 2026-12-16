@@ -60,6 +60,9 @@ pub fn spawn(app: AppHandle) {
                 was_pressed = false;
                 sent = None;
                 grip = None;
+                if window.is_visible().unwrap_or(false) {
+                    let _ = window.hide();
+                }
                 continue;
             }
             if on_top.elapsed() >= KEEP_ON_TOP {

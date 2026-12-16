@@ -23,7 +23,8 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
   let acceptedCheck = false;
   let intentPickGameId: number | null = null;
   let activePickGameId: number | null = null;
-  let preselectedBanGameId: number | null = null;
+  let banLatchedGameId: number | null = null;
+  let banToastGameId: number | null = null;
   let banAttempts = 0;
   let intentAttempts = 0;
   let activePickAttempts = 0;
@@ -46,7 +47,8 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
       acceptedCheck = false;
       intentPickGameId = null;
       activePickGameId = null;
-      preselectedBanGameId = null;
+      banLatchedGameId = null;
+      banToastGameId = null;
       lastGameId = null;
       banAttempts = 0;
       intentAttempts = 0;
@@ -77,6 +79,8 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
 
     if (lastGameId !== draft.gameId) {
       lastGameId = draft.gameId;
+      banLatchedGameId = null;
+      banToastGameId = null;
       banAttempts = 0;
       intentAttempts = 0;
       activePickAttempts = 0;
@@ -91,32 +95,46 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
     if (!me) return;
     const myRole = me.role || manual.store.get().myRole;
 
-    const unavailable = new Set<string>([
+    const lockedChamps = [
       ...draft.bans,
-      ...draft.myTeam.filter((m) => !m.isMe).flatMap((m) => [m.championId, m.hoverId]).filter((id): id is string => !!id),
+      ...draft.myTeam.filter((m) => !m.isMe).map((m) => m.championId).filter((id): id is string => !!id),
       ...draft.theirTeam.map((m) => m.championId).filter((id): id is string => !!id),
+    ];
+    const unbannable = new Set<string>(lockedChamps);
+    const unpickable = new Set<string>([
+      ...lockedChamps,
+      ...draft.myTeam.filter((m) => !m.isMe).map((m) => m.hoverId).filter((id): id is string => !!id),
     ]);
+
+    // Latch once the LCU confirms a hovered ban so we never override a manual player selection.
+    if (draft.myBanAction?.championId) {
+      banLatchedGameId = draft.gameId;
+    }
 
     // Preselect preferred ban as soon as our ban turn becomes active (after PLANNING in Normal/Flex/SoloQ, or on our ban turn in Clash).
     if (
       s.autoPreselectBan
-      && preselectedBanGameId !== draft.gameId
+      && banLatchedGameId !== draft.gameId
       && banAttempts < MAX_RETRIES
       && draft.myBanAction
       && draft.myBanAction.isInProgress
       && !draft.myBanAction.championId
     ) {
-      const banId = s.preferredBans?.[myRole] || null;
+      const banId = myRole ? s.preferredBans?.[myRole] || null : null;
       const banChamp = banId ? data.champ(banId) : null;
-      if (banChamp && !unavailable.has(banChamp.id)) {
+      if (banChamp && !unbannable.has(banChamp.id)) {
         banAttempts += 1;
         try {
           await client.lcu.request('PATCH', `/lol-champ-select/v1/session/actions/${draft.myBanAction.id}`, {
             championId: Number(banChamp.key),
             completed: false,
           });
-          preselectedBanGameId = draft.gameId;
-          toast.show(i18n.t('draft.autoBanPreselected', { champ: banChamp.id }));
+          if (banToastGameId !== draft.gameId) {
+            banToastGameId = draft.gameId;
+            toast.show(i18n.t('draft.autoBanPreselected', { champ: banChamp.name }));
+          }
+          // Verify on the next session tick that LCU did not drop the hover during phase transition.
+          if (banAttempts < MAX_RETRIES) scheduleRetry();
         } catch {
           if (banAttempts < MAX_RETRIES) scheduleRetry();
         }
@@ -127,12 +145,12 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
     // - During PLANNING / before our pick turn, declare pick intent via my-selection (survives the initial 5s intro lock).
     // - During our active pick turn (myPickAction.isInProgress), hover via actions/{id}.
     if (s.autoPreselectPick && !me.locked && !me.championId) {
-      const pickId = s.preferredPicks?.[myRole] || null;
+      const pickId = myRole ? s.preferredPicks?.[myRole] || null : null;
       const pickChamp = pickId ? data.champ(pickId) : null;
       const pickable = client.pickable;
       const canPick = !pickable.length || (pickChamp && pickable.includes(Number(pickChamp.key)));
 
-      if (pickChamp && canPick && !unavailable.has(pickChamp.id)) {
+      if (pickChamp && canPick && !unpickable.has(pickChamp.id)) {
         if (draft.myPickAction && draft.myPickAction.isInProgress) {
           if (activePickGameId !== draft.gameId && activePickAttempts < MAX_RETRIES && !draft.myPickAction.championId) {
             activePickAttempts += 1;
@@ -144,7 +162,7 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
               activePickGameId = draft.gameId;
               if (intentPickGameId !== draft.gameId) {
                 intentPickGameId = draft.gameId;
-                toast.show(i18n.t('draft.autoPickPreselected', { champ: pickChamp.id }));
+                toast.show(i18n.t('draft.autoPickPreselected', { champ: pickChamp.name }));
               }
             } catch {
               if (activePickAttempts < MAX_RETRIES) scheduleRetry();
@@ -157,7 +175,7 @@ export function setupAutoDraft({ client, database, settings, manual, i18n, toast
               championId: Number(pickChamp.key),
             });
             intentPickGameId = draft.gameId;
-            toast.show(i18n.t('draft.autoPickPreselected', { champ: pickChamp.id }));
+            toast.show(i18n.t('draft.autoPickPreselected', { champ: pickChamp.name }));
           } catch {
             if (intentAttempts < MAX_RETRIES) scheduleRetry();
           }

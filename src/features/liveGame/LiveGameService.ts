@@ -27,6 +27,8 @@ export class LiveGameService {
   private readonly boots = new BootsTracker();
   private readonly recorder = new MatchRecorder();
   private demoStartedAt: number | null = null;
+  private pollEpoch = 0;
+  private failedPolls = 0;
 
   constructor(
     private readonly database: DatabaseService,
@@ -56,11 +58,14 @@ export class LiveGameService {
 
   start() {
     if (this.timer) return;
+    this.failedPolls = 0;
     void this.poll();
     this.timer = setInterval(() => { void this.poll(); }, POLL_MS);
   }
 
   stop() {
+    this.pollEpoch += 1;
+    this.failedPolls = 0;
     clearInterval(this.timer);
     this.timer = undefined;
     this.tracker.reset();
@@ -86,14 +91,30 @@ export class LiveGameService {
   private async poll() {
     const db = this.database.data;
     if (!db) return;
+    const epoch = this.pollEpoch;
     try {
       const data = await this.snapshot();
-      if (data && data.activePlayer && data.allPlayers) this.setGame(this.boots.track(this.tracker.track(normalize(data, db.db, this.roster())), db.db));
-    } catch { /* game still loading or already closed */ }
+      if (epoch !== this.pollEpoch) return;
+      if (data && data.activePlayer && data.allPlayers) {
+        this.failedPolls = 0;
+        this.setGame(this.boots.track(this.tracker.track(normalize(data, db.db, this.roster())), db.db));
+      }
+    } catch {
+      if (epoch !== this.pollEpoch) return;
+      this.failedPolls += 1;
+      if (this.demoStartedAt === null && this.failedPolls >= 2 && this.store.get().game) {
+        this.tracker.reset();
+        this.boots.reset();
+        this.setGame(null);
+      }
+    }
   }
 
   private setGame(game: LiveGame | null) {
     if (this.demoStartedAt !== null) { this.store.set({ game: game && { ...game, demo: true } }); return; }
+    if (game && this.client.connected && this.client.phase !== 'InProgress') {
+      game = null;
+    }
     const tagged: LiveGame | null = game && this.isAramMode() ? Object.assign({}, game, { isAram: true }) : game;
     if (tagged && tagged.me) this.recorder.update(tagged, this.client.mode);
     this.store.set({ game: tagged });
