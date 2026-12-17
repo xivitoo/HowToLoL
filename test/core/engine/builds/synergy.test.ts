@@ -6,7 +6,11 @@ import { recommendBuild } from '../../../../src/core/engine/builds/recommendBuil
 import { synergy, synergyScore } from '../../../../src/core/engine/builds/synergy.ts';
 
 const db = loadDatabase();
-const item = (name: string) => db.items.find((i) => i.nameEn === name && i.category === 'legendary')!;
+const item = (name: string) => {
+  const found = db.items.find((i) => i.nameEn === name && i.category === 'legendary');
+  if (!found) throw new Error(`Legendary item not found in db.items: "${name}"`);
+  return found;
+};
 const keys = (name: string, chosen: string[], cls: Parameters<typeof synergy>[2]) => synergy(item(name), chosen.map(item), cls).filter((r) => r.v > 0).map((r) => r.key);
 
 test('crit damage pays off only with crit chance, and crit over 100% is wasted', () => {
@@ -29,7 +33,7 @@ test('attack speed and on-hit damage raise each other', () => {
 
 test('percentage penetration and AP multipliers scale the damage already bought', () => {
   assert.ok(synergyScore(item('Void Staff'), [], 'mage-burst') < 0);
-  assert.deepStrictEqual(keys('Void Staff', ['Shadowflame', "Luden's Companion"], 'mage-burst'), ['build.synPen']);
+  assert.deepStrictEqual(keys('Void Staff', ['Shadowflame', "Luden's Echo"], 'mage-burst'), ['build.synPen']);
   assert.deepStrictEqual(keys("Rabadon's Deathcap", ['Shadowflame'], 'mage-burst'), ['build.synAp']);
   assert.deepStrictEqual(keys("Lord Dominik's Regards", ['Infinity Edge'], 'marksman'), ['build.synCrit', 'build.synPen']);
   assert.deepStrictEqual(keys("Youmuu's Ghostblade", ['Profane Hydra'], 'assassin-ad'), ['build.synLethality']);

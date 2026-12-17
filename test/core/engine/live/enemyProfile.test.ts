@@ -6,12 +6,16 @@ import { recommendBuild } from '../../../../src/core/engine/builds/recommendBuil
 import { enemyDefence, enemyEffects, statAt } from '../../../../src/core/engine/live/enemyProfile.ts';
 
 const db = loadDatabase();
-const id = (name: string) => db.items.find((i) => i.nameEn === name)!.id;
+const id = (name: string) => {
+  const found = db.items.find((i) => i.nameEn === name);
+  if (!found) throw new Error(`Item not found in db.items: "${name}"`);
+  return found.id;
+};
 const ids = (...names: string[]) => names.map(id);
 const enemyIds = ['Caitlyn', 'Malphite', 'Sejuani', 'Lux', 'Leona'];
 const enemyLevels = Object.fromEntries(enemyIds.map((e) => [e, 13]));
-const armorStack = { Malphite: ids('Thornmail', 'Sunfire Aegis', "Randuin's Omen"), Sejuani: ids('Heartsteel', "Dead Man's Plate"), Leona: ids('Frozen Heart'), Caitlyn: ids('Infinity Edge'), Lux: ids("Luden's Companion") };
-const mrStack = { Malphite: ids('Force of Nature', 'Kaenic Rookern'), Sejuani: ids('Spirit Visage', 'Abyssal Mask'), Leona: ids('Locket of the Iron Solari'), Caitlyn: ids('Infinity Edge'), Lux: ids("Luden's Companion") };
+const armorStack = { Malphite: ids('Thornmail', 'Sunfire Aegis', "Randuin's Omen"), Sejuani: ids('Heartsteel', "Dead Man's Plate"), Leona: ids('Frozen Heart'), Caitlyn: ids('Infinity Edge'), Lux: ids("Luden's Echo") };
+const mrStack = { Malphite: ids('Force of Nature', 'Kaenic Rookern'), Sejuani: ids('Spirit Visage', 'Abyssal Mask'), Leona: ids('Locket of the Iron Solari'), Caitlyn: ids('Infinity Edge'), Lux: ids("Luden's Echo") };
 const reasons = (b: ReturnType<typeof recommendBuild>) => [...b.core, ...b.situational].flatMap((x) => x.reasons.map((r) => r.key));
 
 test('a stat grows with the level and nothing is known without levels', () => {
