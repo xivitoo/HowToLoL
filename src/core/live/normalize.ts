@@ -46,7 +46,11 @@ const itemGold = (db: Db, items: number[]) => items.reduce((s, id) => s + (db.it
 function playerOf(p: RawJson, db: Db, roster: RosterEntry[] | null): LivePlayer {
   const championId = championIdOf(p, db);
   const extra = (roster || []).find((r) => r.championId === championId && r.team === p.team);
-  const items: number[] = (p.items || []).map((i: RawJson) => i.itemID);
+  const items: number[] = [];
+  for (const i of p.items || []) {
+    const count = typeof i.count === 'number' && i.count > 1 ? Math.floor(i.count) : 1;
+    for (let n = 0; n < count; n++) items.push(i.itemID);
+  }
   return {
     championId,
     name: p.riotId || p.summonerName,

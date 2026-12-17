@@ -1,14 +1,19 @@
 // In-game helpers shared by the Match view and the widget: who the lane opponent is and the
 // build adapted to the live match and the player's actual off-build purchases.
-import type { BuildMode } from '../../core/data/types.ts';
-import { isFinishedBoots } from '../../core/engine/live/purchases.ts';
+import type { BuildMode, Item } from '../../core/data/types.ts';
+import { conflicts } from '../../core/engine/builds/itemScoring.ts';
+import { isItemAvailable } from '../../core/engine/builds/recommendBuild.ts';
+import { buyNow, isFinishedBoots, planItem, UNLISTED_BOOTS } from '../../core/engine/live/purchases.ts';
 import { nextSkill as nextSkillOf } from '../../core/engine/live/nextSkill.ts';
-import type { Build } from '../../core/engine/types.ts';
+import type { Build, BuildItem, NextPurchase } from '../../core/engine/types.ts';
 import type { LivePlayer, PlayingGame } from '../../core/live/types.ts';
+import type { TextKey } from '../../core/shared/json.ts';
 import type { BuildService } from '../builds/index.ts';
 import type { GameData } from '../database/index.ts';
 
 const PORO_SNAX_ID = 2052;
+const ANTI_HEAL_COMPONENTS = new Set([3123, 3916, 3076]);
+const UTILITY_COMPONENTS = new Set([3140]);
 
 export interface GameBuild {
   role: BuildMode;
@@ -20,27 +25,20 @@ export interface GameBuild {
   adapted: boolean;
 }
 
-interface RawItemInfo {
-  id: number;
-  category: string;
-  gold: { total: number };
-  from?: number[];
-  into?: number[];
-  stats?: Record<string, number>;
-}
-
 export const isPlaying = (game: { me: unknown } | null | undefined): game is PlayingGame => !!game && !!game.me;
 
 export const playerKey = (p: Pick<LivePlayer, 'name' | 'championId'>) => p.name || p.championId;
 
 export const bought = (data: GameData, ids: number[]) => ids.filter((id) => {
   if (id === PORO_SNAX_ID) return false;
+  if (UNLISTED_BOOTS.has(id)) return true;
   const it = data.item(id);
   return !!it && !['consumable', 'trinket'].includes(it.category);
 });
 
 export const needsStarters = (data: GameData, game: PlayingGame) => !game.me.items.some((id) => {
   if (id === PORO_SNAX_ID) return false;
+  if (UNLISTED_BOOTS.has(id)) return true;
   const it = data.item(id);
   return !!it && it.category !== 'trinket';
 });
@@ -88,20 +86,9 @@ function hiddenFinished(data: GameData, game: PlayingGame, build: Build): number
   return build.boots ? build.boots.id : undefined;
 }
 
-function itemInfo(data: GameData, id: number): RawItemInfo | null {
-  const it = data.item(id) as unknown as RawItemInfo | undefined;
-  return it || null;
-}
-
-function allDatabaseItems(data: GameData): RawItemInfo[] {
-  const raw = (data.db as unknown as { items?: RawItemInfo[] | Record<string, RawItemInfo> })?.items;
-  if (!raw) return [];
-  return Array.isArray(raw) ? raw : Object.values(raw);
-}
-
 function collectRecipeIds(data: GameData, itemId: number, out = new Set<number>()): Set<number> {
-  const info = itemInfo(data, itemId);
-  if (!info || !info.from) return out;
+  const info = data.item(itemId);
+  if (!info || !info.from.length) return out;
   for (const childId of info.from) {
     if (!out.has(childId)) {
       out.add(childId);
@@ -111,76 +98,63 @@ function collectRecipeIds(data: GameData, itemId: number, out = new Set<number>(
   return out;
 }
 
-// Computes the remaining gold cost, direct recipe parts, and immediate affordable sub-component for a target item.
-function resolveNextStep(
+function isExcludedStrayComponent(id: number, info: Item): boolean {
+  if (id === 1001 || id === 2422) return true;
+  if (info.tags?.includes('Boots') || ['boots', 'boots-upgrade'].includes(info.category)) return true;
+  if (info.features.flags.grievous || info.features.flags.cleanse) return true;
+  return ANTI_HEAL_COMPONENTS.has(id) || UTILITY_COMPONENTS.has(id);
+}
+
+function topStatsOf(item: Item | null | undefined): string[] {
+  if (!item) return [];
+  return [...new Set(Object.keys(item.features.stats || {}).map((s) => (s === 'magicPenFlat' ? 'magicPen' : s)))].slice(0, 3);
+}
+
+// Reuses the engine's canonical purchase planner so subcomponent discounts, ALIASES (2422 -> 1001),
+// unfinished hidden boots, whole-item buy thresholds, and part costs match everywhere.
+function planNextStep(
   data: GameData,
   targetId: number,
   ownedIds: number[],
   gold: number,
-  existingReasons?: Build['next'] extends infer T ? T extends { reasons?: infer R } ? R : never : never,
-) {
-  const target = itemInfo(data, targetId);
-  if (!target) return null;
-  const bag = [...ownedIds];
-  let discount = 0;
-  const missingParts: RawItemInfo[] = [];
-
-  const collectMissing = (id: number) => {
-    const idx = bag.indexOf(id);
-    if (idx !== -1) {
-      bag.splice(idx, 1);
-      discount += itemInfo(data, id)?.gold.total || 0;
-      return;
-    }
-    const info = itemInfo(data, id);
-    if (!info) return;
-    if (id !== targetId) missingParts.push(info);
-    if (info.from && info.from.length) {
-      for (const child of info.from) collectMissing(child);
-    }
-  };
-
-  collectMissing(targetId);
-  const partsBag = [...ownedIds];
-  const parts = (target.from || []).map((partId) => {
-    const idx = partsBag.indexOf(partId);
-    if (idx !== -1) {
-      partsBag.splice(idx, 1);
-      return { id: partId, owned: true };
-    }
-    return { id: partId, owned: false };
-  });
-  const remainingCost = Math.max(0, target.gold.total - discount);
-  const affordableParts = missingParts
-    .filter((p) => p.gold.total <= gold)
-    .sort((a, b) => b.gold.total - a.gold.total);
-  const bestPart = affordableParts[0];
-
+  hiddenBoots: { id: number | null; finished: boolean } | null | undefined,
+  isBootsTarget: boolean,
+  existingReasons?: TextKey[],
+): NextPurchase | null {
+  if (!data.item(targetId)) return null;
+  const hiddenPart = isBootsTarget && hiddenBoots && !hiddenBoots.finished && hiddenBoots.id !== null ? [hiddenBoots.id] : [];
+  const plan = planItem(data.db, targetId, [...ownedIds, ...hiddenPart]);
+  const buy = buyNow(plan, gold);
   return {
     id: targetId,
-    cost: remainingCost,
-    parts,
-    buy: bestPart ? { id: bestPart.id, cost: bestPart.gold.total } : undefined,
+    cost: plan.cost,
+    buy: buy ? { id: buy.id, cost: buy.cost } : null,
+    parts: plan.children.map((c) => ({ id: c.id, owned: c.owned, cost: c.cost })),
     reasons: existingReasons || [{ key: 'live.adaptedToPurchases' }],
   };
 }
 
 // Adapts the recommended build when the player buys off-build legendary items or components.
-function adaptBuildToPurchases(data: GameData, game: PlayingGame, baseBuild: Build, baseFullIds: number[], ownedAll: number[]) {
+export function adaptBuildToPurchases(data: GameData, game: PlayingGame, baseBuild: Build, baseFullIds: number[], ownedAll: number[]) {
   let adapted = false;
   let fullIds = [...baseFullIds];
-  let build: Build = {
+  const build: Build = {
     ...baseBuild,
-    order: [...baseBuild.order],
+    core: baseBuild.core.map((c) => ({ ...c })),
+    full: [...baseBuild.full],
+    order: [...baseFullIds],
     situational: [...baseBuild.situational],
   };
 
   const ownedSet = new Set(ownedAll);
+  const isAram = baseBuild.role === 'ARAM' || isAramGame(game);
+  const isBootSlotItem = (id: number) => isFinishedBoots(data.db, id) || (baseBuild.boots ? id === baseBuild.boots.id : false);
+  const maxOrderSlots = Math.max(baseFullIds.length, game.me.hiddenBoots ? (baseBuild.boots ? 7 : 6) : 6);
 
   // 1. Off-build finished legendary items already bought by the player replace unbought tail slots.
   const offBuildLegendaries = ownedAll.filter((id) => {
     if (fullIds.includes(id)) return false;
-    const info = itemInfo(data, id);
+    const info = data.item(id);
     return !!info && info.category === 'legendary';
   });
 
@@ -188,11 +162,11 @@ function adaptBuildToPurchases(data: GameData, game: PlayingGame, baseBuild: Bui
     adapted = true;
     for (const boughtId of offBuildLegendaries) {
       build.situational = build.situational.filter((s) => s.id !== boughtId);
-      // Replace the last unbought non-boots item in the build so total slots stay at 6.
+      // Replace the last unbought non-boots item in the build so total slots stay within maxOrderSlots.
       let replaceIdx = -1;
       for (let i = fullIds.length - 1; i >= 0; i--) {
         const candidateId = fullIds[i];
-        if (!ownedSet.has(candidateId) && !isFinishedBoots(data.db, candidateId)) {
+        if (!ownedSet.has(candidateId) && !isBootSlotItem(candidateId)) {
           replaceIdx = i;
           break;
         }
@@ -214,12 +188,13 @@ function adaptBuildToPurchases(data: GameData, game: PlayingGame, baseBuild: Bui
   // pivot to the matching item in the build, situational pool, or database that builds from that component.
   const unboughtOrder = fullIds.filter((id) => !ownedSet.has(id));
   const currentNextId = build.next && !ownedSet.has(build.next.id) ? build.next.id : unboughtOrder[0];
-  const currentNextInfo = currentNextId ? itemInfo(data, currentNextId) : null;
+  const currentNextInfo = currentNextId ? data.item(currentNextId) || null : null;
   const currentNextTree = currentNextId ? collectRecipeIds(data, currentNextId) : new Set<number>();
 
   const strayComponents = ownedAll.filter((id) => {
-    const info = itemInfo(data, id);
+    const info = data.item(id);
     if (!info || !['epic', 'component'].includes(info.category)) return false;
+    if (isExcludedStrayComponent(id, info)) return false;
     return !currentNextTree.has(id);
   });
 
@@ -239,22 +214,40 @@ function adaptBuildToPurchases(data: GameData, game: PlayingGame, baseBuild: Bui
 
     // Finally check database legendary items that upgrade from this component and match build stats.
     if (!targetId) {
-      const compInfo = itemInfo(data, compId);
-      const candidates = (compInfo?.into || [])
-        .map((id) => itemInfo(data, id))
-        .filter((it): it is RawItemInfo => !!it && it.category === 'legendary' && !ownedSet.has(it.id));
+      const ownedLegendaries: Item[] = ownedAll
+        .map((id) => data.db.itemById[id])
+        .filter((it): it is Item => !!it && it.category === 'legendary');
+      const plannedLegendaries: Item[] = fullIds
+        .filter((id) => id !== currentNextId)
+        .map((id) => data.db.itemById[id])
+        .filter((it): it is Item => !!it && it.category === 'legendary');
+      const conflictItems = [...new Map<number, Item>([...ownedLegendaries, ...plannedLegendaries].map((it) => [it.id, it])).values()];
+
+      const compInfo = data.item(compId);
+      const validCandidate = (it: Item | null | undefined): it is Item =>
+        !!it
+        && it.category === 'legendary'
+        && !ownedSet.has(it.id)
+        && isItemAvailable(it, isAram)
+        && !conflicts(it, conflictItems);
+
+      const candidates: Item[] = (compInfo?.into || [])
+        .map((id) => data.db.itemById[id])
+        .filter(validCandidate);
       if (!candidates.length) {
-        const dbMatches = allDatabaseItems(data).filter(
-          (it) => it.category === 'legendary' && !ownedSet.has(it.id) && collectRecipeIds(data, it.id).has(compId),
+        const dbMatches = data.db.items.filter(
+          (it) => validCandidate(it) && collectRecipeIds(data, it.id).has(compId),
         );
         candidates.push(...dbMatches);
       }
       if (candidates.length > 0) {
-        // Prefer an item sharing stats with the champion's current build.
-        const refStats = currentNextInfo?.stats || {};
+        const refItem = (currentNextInfo && !isBootSlotItem(currentNextInfo.id)
+          ? currentNextInfo
+          : fullIds.map((id) => data.item(id)).find((it) => !!it && !isBootSlotItem(it.id))) || null;
+        const refStats = refItem?.features.stats || {};
         candidates.sort((a, b) => {
-          const score = (it: RawItemInfo) =>
-            Object.keys(it.stats || {}).reduce((acc, k) => acc + (refStats[k] ? 2 : 1), 0);
+          const score = (it: Item) =>
+            Object.keys(it.features.stats || {}).reduce((acc, k) => acc + (refStats[k] ? 2 : 1), 0);
           return score(b) - score(a);
         });
         targetId = candidates[0].id;
@@ -266,31 +259,56 @@ function adaptBuildToPurchases(data: GameData, game: PlayingGame, baseBuild: Bui
       const withoutTarget = fullIds.filter((id) => id !== targetId);
       const boughtInOrder = withoutTarget.filter((id) => ownedSet.has(id));
       const pendingInOrder = withoutTarget.filter((id) => !ownedSet.has(id));
-      // Keep total build capped at 6 slots by dropping the last unbought non-boots item if needed.
-      while (boughtInOrder.length + 1 + pendingInOrder.length > 6 && pendingInOrder.length > 0) {
-        const dropIdx = [...pendingInOrder].reverse().findIndex((id) => !isFinishedBoots(data.db, id));
+      // Keep total build capped at maxOrderSlots (7 with hiddenBoots, else 6) by dropping the last unbought non-boots item.
+      while (boughtInOrder.length + 1 + pendingInOrder.length > maxOrderSlots && pendingInOrder.length > 0) {
+        const dropIdx = [...pendingInOrder].reverse().findIndex((id) => !isBootSlotItem(id));
         if (dropIdx === -1) break;
         pendingInOrder.splice(pendingInOrder.length - 1 - dropIdx, 1);
       }
       fullIds = [...boughtInOrder, targetId, ...pendingInOrder];
-      build.order = [...fullIds];
-      const nextStep = resolveNextStep(data, targetId, ownedAll, game.me.gold);
-      if (nextStep) build.next = nextStep as Build['next'];
+      build.next = planNextStep(
+        data,
+        targetId,
+        ownedAll,
+        game.me.gold,
+        game.me.hiddenBoots,
+        isBootSlotItem(targetId),
+      );
     }
   } else if (adapted || (build.next && baseBuild.boots && build.next.id === baseBuild.boots.id && !fullIds.includes(build.next.id))) {
     const nextPending = fullIds.find((id) => !ownedSet.has(id));
     if (nextPending) {
-      const nextStep = resolveNextStep(
+      build.next = planNextStep(
         data,
         nextPending,
         ownedAll,
         game.me.gold,
+        game.me.hiddenBoots,
+        isBootSlotItem(nextPending),
         build.next && build.next.id === nextPending ? build.next.reasons : undefined,
       );
-      if (nextStep) build.next = nextStep as Build['next'];
     } else {
       build.next = null;
     }
+  }
+
+  build.order = [...fullIds];
+  if (adapted) {
+    build.full = fullIds.filter((id) => !isBootSlotItem(id));
+    const coreById = new Map<number, BuildItem>(baseBuild.core.map((c) => [c.id, c]));
+    const sitById = new Map(baseBuild.situational.map((s) => [s.id, s]));
+    build.core = build.full.slice(0, 3).map((id) => {
+      const existing = coreById.get(id);
+      if (existing) return { ...existing, owned: ownedSet.has(id) };
+      const fromSit = sitById.get(id);
+      const it = data.item(id);
+      return {
+        id,
+        stats: topStatsOf(it),
+        owned: ownedSet.has(id),
+        reasons: fromSit ? fromSit.reasons : [{ key: 'live.adaptedToPurchases' }],
+      };
+    });
   }
 
   return { build, fullIds, adapted };

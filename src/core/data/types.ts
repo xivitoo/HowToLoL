@@ -78,6 +78,7 @@ export interface Item {
   from: number[];
   into: number[];
   category: string;
+  maps?: number[];
   features: ItemFeatures;
   effects?: ItemEffectText[];
   icon: string;
@@ -104,6 +105,7 @@ export interface SummonerSpell {
   key: string;
   nameEn: string;
   cooldown: string;
+  aramOnly?: boolean;
   icon: string;
 }
 

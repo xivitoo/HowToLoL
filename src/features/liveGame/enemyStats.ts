@@ -4,7 +4,7 @@ import type { GameData } from '../database/index.ts';
 import { bought } from './gameModel.ts';
 
 export const STAT_ROWS: [string, string][] = [['ad', 'AD'], ['ap', 'AP'], ['lethality', 'stat.lethality'], ['armorPen', 'stat.armorPen'], ['magicPen', 'stat.magicPen'],
-  ['crit', 'stat.crit'], ['as', 'stat.as'], ['hp', 'stat.hp'], ['armor', 'stat.armor'], ['mr', 'stat.mr'], ['lifesteal', 'stat.lifesteal'], ['omnivamp', 'stat.omnivamp'], ['hsp', 'stat.hsp']];
+  ['magicPenFlat', 'stat.magicPenFlat'], ['crit', 'stat.crit'], ['as', 'stat.as'], ['hp', 'stat.hp'], ['armor', 'stat.armor'], ['mr', 'stat.mr'], ['lifesteal', 'stat.lifesteal'], ['omnivamp', 'stat.omnivamp'], ['hsp', 'stat.hsp']];
 
 export function itemStats(data: GameData, ids: number[]): Record<string, number> {
   const out: Record<string, number> = {};

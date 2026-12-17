@@ -41,8 +41,8 @@ export function applyEnemyItems(db: Db, t: Threats, enemyItems: BuildRequest['en
   const n = entries.length;
   const effects = enemyEffects(db, enemyItems, weights);
   if (ad + ap > 0) {
-    // Gradually blend item gold split (up to 50%) as enemies spend gold, avoiding a sudden jump at 1500g.
-    const itemShare = Math.min(0.5, (spent / 6000) * 0.5);
+    // Gradually blend item gold split (up to 50%) as enemies build offensive stats, avoiding tank-item dilution.
+    const itemShare = Math.min(0.5, ((ad + ap) / 6000) * 0.5);
     out.ad = (1 - itemShare) * t.ad + itemShare * (ad / (ad + ap));
     out.ap = (1 - itemShare) * t.ap + itemShare * (ap / (ad + ap));
   }

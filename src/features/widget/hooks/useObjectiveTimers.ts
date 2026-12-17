@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FeedEvent, PlayingGame } from '../../../core/live/types.ts';
 
-export type ObjectiveKind = 'dragon' | 'elder' | 'baron' | 'grubs' | 'herald' | 'atakhan';
+export type ObjectiveKind = 'dragon' | 'elder' | 'baron' | 'grubs' | 'herald';
 
 export interface ObjectiveTimerItem {
   id: string;
@@ -74,7 +74,7 @@ function latestEvent(feed: FeedEvent[], type: string): FeedEvent | undefined {
   return feed.find((e) => e.type === type);
 }
 
-function computeObjectives(game: PlayingGame, now: number): ObjectiveTimerItem[] {
+export function computeObjectives(game: PlayingGame, now: number): ObjectiveTimerItem[] {
   const items: ObjectiveTimerItem[] = [];
   const { ally, enemy } = game.objectives;
   const feed = game.feed || [];
@@ -82,12 +82,18 @@ function computeObjectives(game: PlayingGame, now: number): ObjectiveTimerItem[]
   // 1. Dragon / Elder Dragon pit
   const totalDragons = ally.dragons.length + enemy.dragons.length;
   const soulClaimed = ally.dragons.length >= 4 || enemy.dragons.length >= 4;
+  const allyDragonAt = ally.lastDragonAt ?? -1;
+  const enemyDragonAt = enemy.lastDragonAt ?? -1;
+  const objDragonAt = Math.max(allyDragonAt, enemyDragonAt);
+  const objDragonType = allyDragonAt >= enemyDragonAt ? ally.lastDragonType : enemy.lastDragonType;
   const lastDragon = latestEvent(feed, 'dragons');
-  const elderNext = soulClaimed || lastDragon?.dragon === 'Elder';
+  const lastDragonAt = Math.max(objDragonAt, lastDragon?.t ?? -1);
+  const lastDragonType = (lastDragon && lastDragon.t >= objDragonAt ? lastDragon.dragon : objDragonType) ?? lastDragon?.dragon ?? null;
+  const elderNext = soulClaimed || lastDragonType === 'Elder';
 
   let dragonSpawnAt: number | null = null;
-  if (lastDragon) {
-    dragonSpawnAt = lastDragon.t + (elderNext ? ELDER_RESPAWN : DRAGON_RESPAWN);
+  if (lastDragonAt >= 0) {
+    dragonSpawnAt = lastDragonAt + (elderNext ? ELDER_RESPAWN : DRAGON_RESPAWN);
   } else if (totalDragons === 0) {
     dragonSpawnAt = DRAGON_INITIAL_SPAWN;
   }
@@ -97,7 +103,7 @@ function computeObjectives(game: PlayingGame, now: number): ObjectiveTimerItem[]
     const kind: ObjectiveKind = elderNext ? 'elder' : 'dragon';
     const dotColor = elderNext
       ? DRAGON_COLORS.Elder
-      : (lastDragon?.dragon ? DRAGON_COLORS[lastDragon.dragon] : undefined);
+      : (lastDragonType ? DRAGON_COLORS[lastDragonType] : undefined);
     items.push({
       id: `${kind}:${dragonSpawnAt}`,
       kind,
@@ -137,10 +143,12 @@ function computeObjectives(game: PlayingGame, now: number): ObjectiveTimerItem[]
 
   // 3. Baron Nashor
   const totalBarons = ally.barons + enemy.barons;
+  const objBaronAt = Math.max(ally.lastBaronAt ?? -1, enemy.lastBaronAt ?? -1);
   const lastBaron = latestEvent(feed, 'barons');
+  const lastBaronAt = Math.max(objBaronAt, lastBaron?.t ?? -1);
   let baronSpawnAt: number | null = null;
-  if (lastBaron) {
-    baronSpawnAt = lastBaron.t + BARON_RESPAWN;
+  if (lastBaronAt >= 0) {
+    baronSpawnAt = lastBaronAt + BARON_RESPAWN;
   } else if (totalBarons === 0 && now >= BARON_INITIAL_SPAWN - 360) {
     baronSpawnAt = BARON_INITIAL_SPAWN;
   }

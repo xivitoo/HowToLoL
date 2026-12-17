@@ -20,6 +20,7 @@ import {
   coreBonus,
   getMetaRoleBuild,
   lateItem,
+  META_ITEM_ABSENT,
   metaItemValue,
   situational,
   WEIGHTS,
@@ -29,9 +30,18 @@ import { pickBoots, pickStarters } from './starters.ts';
 import { synergy, synergyScore } from './synergy.ts';
 import { analyzeThreats, threatLines } from './threats.ts';
 
-const ARAM_EXCLUDED_ITEMS = new Set(["Guardian's Horn", "Guardian's Orb", "Guardian's Hammer", "Guardian's Blade", 'Hullbreaker', 'Vigilant Wardstone']);
+export const ARAM_EXCLUDED_ITEMS = new Set(["Guardian's Horn", "Guardian's Orb", "Guardian's Hammer", "Guardian's Blade", 'Hullbreaker', 'Vigilant Wardstone']);
 const SNOWBALL_ID = 32;
 const FLASH_ID = 4;
+
+export function isItemAvailable(item: Item, isAram: boolean): boolean {
+  if (item.maps && item.maps.length) {
+    if (isAram ? !item.maps.includes(12) : !item.maps.includes(11)) return false;
+  }
+  if (isAram && ARAM_EXCLUDED_ITEMS.has(item.nameEn)) return false;
+  if (!isAram && item.category === 'other') return false;
+  return true;
+}
 
 interface Scored {
   item: Item;
@@ -58,7 +68,8 @@ function scoreItems(
   if (metaRole) {
     metaRole.coreItems.forEach((stat, idx) => { metaById.set(stat.id, { stat, order: idx }); });
   }
-  return db.items.filter((i) => i.category === 'legendary' && (!isAram || !ARAM_EXCLUDED_ITEMS.has(i.nameEn))).map((item) => {
+  const absentFloor = metaRole && metaRole.coreItems.length ? META_ITEM_ABSENT : null;
+  return db.items.filter((i) => i.category === 'legendary' && isItemAvailable(i, isAram)).map((item) => {
     const base = baseScore(item, WEIGHTS[cls], champ);
     const sit = situational(item, cls, t);
     const lesson = lessons[item.id];
@@ -69,7 +80,7 @@ function scoreItems(
     const algoOwn = base.score + effectScore(item, cls).score + coreBonus(item, cls) - forAllies - wasted;
     const metaEntry = metaById.get(item.id);
     const metaVal = metaRole && metaEntry ? metaItemValue(metaEntry.stat, metaRole.winRate) : null;
-    const own = blendMetaScore(algoOwn, metaVal) + (lesson ? lesson.bonus : 0);
+    const own = blendMetaScore(algoOwn, metaVal, absentFloor) + (lesson ? lesson.bonus : 0);
     const isMetaCore = Boolean(metaEntry && metaEntry.stat.pickRate >= 0.12 && metaEntry.order < 5);
     return {
       item,
@@ -161,7 +172,7 @@ export function recommendBuild(db: Db, req: BuildRequest): Build {
     return list;
   };
 
-  const loadout = recommendLoadout(effectiveDb, { champ, cls, role: classRole, laner, threats: t, metaRole });
+  const loadout = recommendLoadout(effectiveDb, { champ, cls, role, laner, threats: t, metaRole });
   if (isAram && loadout.spells.reason !== 'reason.metaCore') {
     const hasSnowball = effectiveDb.summoners.some((s) => s.id === SNOWBALL_ID);
     const prefersSnowball = ['bruiser', 'ap-bruiser', 'tank', 'support-tank', 'assassin-ad'].includes(cls);

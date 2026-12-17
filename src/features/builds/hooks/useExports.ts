@@ -20,7 +20,7 @@ export function useExports() {
       const c = data.champ(build.championId);
       const e = data.champ(build.enemyId);
       if (!c) return;
-      const title = e ? t('build.setTitle', { champ: c.id, enemy: e.id }) : t('build.setTitleBlind', { champ: c.id });
+      const title = e ? t('build.setTitle', { champ: data.champName(c.id), enemy: data.champName(e.id) }) : t('build.setTitleBlind', { champ: data.champName(c.id) });
       const blockNames = { start: t('build.start'), boots: t('build.boots'), core: t('build.core'), situational: t('build.situational'), full: t('build.full') };
       try {
         await exports.itemSet(build, title, blockNames);

@@ -122,10 +122,12 @@ function blendSpells(
   const algoPairKey = [...algoIds].sort((a, b) => a - b).join(',');
   const isSituationalSpell = SITUATIONAL_SPELL_REASONS.has(algoReason);
 
+  const isAram = role === 'ARAM';
   const valid = metaRole.spells.filter((s: MetaSpellStat) => {
     if (s.games < 3 || s.ids.length !== 2 || s.ids[0] === s.ids[1]) return false;
-    if (!s.ids.every((id) => !!byId[id])) return false;
+    if (!s.ids.every((id) => !!byId[id] && (isAram || !byId[id].aramOnly))) return false;
     if (role === 'JUNGLE' && smiteId !== null && !s.ids.includes(smiteId)) return false;
+    if (isAram && smiteId !== null && s.ids.includes(smiteId)) return false;
     return true;
   });
   if (!valid.length) return { ids: algoIds, reason: algoReason };
@@ -157,15 +159,18 @@ function blendSpells(
 
 export function recommendLoadout(db: Db, { champ, cls, role, laner, threats, metaRole }: LoadoutRequest): Loadout {
   const effectiveMeta = metaRole !== undefined ? metaRole : getMetaRoleBuild(db, champ.id, role);
-  const { p, reasons } = tune(cls, role, laner, threats, champ);
+  const isAram = role === 'ARAM';
+  const classRole = isAram ? (champ.positions[0] || 'MIDDLE') : role;
+  const spellRole = isAram ? 'ARAM' : role;
+  const { p, reasons } = tune(cls, classRole, laner, threats, champ);
   const algoRunes = db.runes.trees.length ? resolveRunes(db, p) : null;
-  const algoSpells = pickSpells(cls, role, laner, threats);
+  const algoSpells = pickSpells(cls, spellRole, laner, threats);
   const byKey = Object.fromEntries(db.summoners.map((s) => [s.key, s]));
   const algoSpellIds = algoSpells.spells.map((k) => (byKey[k] ? byKey[k].id : null)).filter((id): id is number => id !== null);
 
   return {
     runes: blendRunes(db, algoRunes, reasons, threats, effectiveMeta),
     spells: blendSpells(db, role, algoSpellIds, algoSpells.reason, effectiveMeta),
-    skills: skillOrder(champ, cls, role),
+    skills: skillOrder(champ, cls, classRole),
   };
 }

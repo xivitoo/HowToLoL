@@ -15,11 +15,10 @@ const MAGICAL_FOOTWEAR = 8304;
 // The rune grants its boots at 12:00, 45 s earlier per champion takedown.
 const RUNE_GRANT_AT = 12 * 60;
 const RUNE_TAKEDOWN_BONUS = 45;
-// Unexplained gold: plain Boots cost 300; an upgrade costs 600 or more, a whole pair 900 or more.
-// Elixirs (500, drunk on purchase) and Control Wards (stored in the support quest slot) fall
-// outside these ranges; income between polls only lowers the amount.
+// Unexplained gold: plain Boots cost 300; cheapest boot upgrade costs 600 (Ionian), a whole pair 900+.
+// Elixirs (500) + Control Ward (75) = 575 fall below UPGRADE_MIN; income between polls lowers the amount slightly.
 const PLAIN = { min: 200, max: 450 };
-const UPGRADE_MIN = 540;
+const UPGRADE_MIN = 585;
 const WHOLE_PAIR_MIN = 900;
 
 export function runeBootsGranted(game: LiveGame): boolean {

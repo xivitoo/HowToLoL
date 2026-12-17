@@ -43,13 +43,21 @@ export function readEvents(data: RawJson, players: { name: string; championId: s
   for (const e of (data.events && data.events.Events) || []) {
     const key = e.EventName === 'ChampionKill' ? 'kills' : OBJECTIVES[e.EventName];
     if (!key) continue;
+    const t = Math.round(e.EventTime || 0);
     const team = eventTeam(e, (name) => lookup(teams, name));
     if (team) {
-      if (key === 'dragons') out[team].dragons.push(e.DragonType || 'Fire');
-      else (out[team][key] as number) += 1;
+      if (key === 'dragons') {
+        const dragonType = e.DragonType || 'Fire';
+        out[team].dragons.push(dragonType);
+        out[team].lastDragonAt = t;
+        out[team].lastDragonType = dragonType;
+      } else {
+        (out[team][key] as number) += 1;
+        if (key === 'barons') out[team].lastBaronAt = t;
+      }
     }
     out.feed.push({
-      t: Math.round(e.EventTime || 0), type: key, team,
+      t, type: key, team,
       killer: lookup(champs, e.KillerName), victim: lookup(champs, e.VictimName),
       dragon: e.DragonType || null, stolen: e.Stolen === 'True' || e.Stolen === true,
     });

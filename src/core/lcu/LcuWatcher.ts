@@ -97,7 +97,7 @@ export class LcuWatcher {
     this.sessionTimer = undefined;
   }
 
-  // false only when the mode is known and unsupported (ARAM, blind pick, custom games off the Rift…).
+  // false only when the mode is known and unsupported (blind pick, rotating modes, custom games off the Rift…).
   get supported() { return !this.mode || this.mode.supported; }
 
   private send(...message: WatcherMessage) { this.options.send(...message); }

@@ -59,6 +59,9 @@ export interface Objectives {
   atakhan: number;
   towers: number;
   inhibs: number;
+  lastDragonAt?: number;
+  lastDragonType?: string | null;
+  lastBaronAt?: number;
 }
 
 export interface FeedEvent {

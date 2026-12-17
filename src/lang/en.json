@@ -387,7 +387,6 @@
   "overlay.nextSkill": "Lvl {level}:",
   "overlay.canAfford": "You can afford it — buy!",
   "mode.unsupported": "This game mode is not supported.",
-  "mode.unsupportedHint": "HowToLoL works in role-based Summoner's Rift queues: Ranked Solo/Duo and Flex, Normal Draft, Clash, Swiftplay and Quickplay. Summoner's Rift custom games and the Practice Tool are shown too, without being saved to the history. ARAM, Blind Pick, rotating modes and custom games on other maps are skipped.",
   "mode.unsupportedShort": "unsupported mode",
   "mode.practice": "Practice Tool",
   "mode.custom": "Custom game",

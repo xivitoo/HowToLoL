@@ -47,7 +47,7 @@ export class ClientService {
 
   get connected() { return this.store.get().lcu.connected; }
   get lcu(): Lcu { return this.watcher.lcu; }
-  // false only when the mode is known and unsupported (ARAM, blind pick, custom games off the Rift…).
+  // false only when the mode is known and unsupported (blind pick, rotating modes, custom games off the Rift…).
   get supported() { return this.watcher.supported; }
   get mode() { return this.watcher.mode; }
   get phase() { return this.watcher.phase; }

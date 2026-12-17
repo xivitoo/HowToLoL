@@ -28,9 +28,20 @@ export function fromMatch(db: Db, game: CompactGame, puuid: string): LearningEnt
   };
 }
 
+export function isLearnEntry(entry: LearningEntry & { queueId?: number | null; role?: string | null }): boolean {
+  if (entry.role === 'ARAM') return false;
+  return entry.queueId == null || LEARN_QUEUES.includes(entry.queueId);
+}
+
 // The app's own records plus the client's games it has not recorded (same game id).
-export function learningHistory(db: Db, local: LearningEntry[] | null, games: CompactGame[] | null, puuid: string): LearningEntry[] {
-  const known = new Set((local || []).map((g) => String(g.id)));
+export function learningHistory(
+  db: Db,
+  local: (LearningEntry & { queueId?: number | null; role?: string | null })[] | null,
+  games: CompactGame[] | null,
+  puuid: string,
+): LearningEntry[] {
+  const filteredLocal = (local || []).filter(isLearnEntry);
+  const known = new Set(filteredLocal.map((g) => String(g.id)));
   const extra = (games || []).filter((g) => !known.has(String(g.id))).map((g) => fromMatch(db, g, puuid)).filter((e): e is LearningEntry => !!e);
-  return [...(local || []), ...extra];
+  return [...filteredLocal, ...extra];
 }

@@ -1,7 +1,7 @@
 // Starting items and boots for a build class, optionally guided by high-elo meta stats.
 import type { Champion, Db, Item, MetaRoleBuild } from '../../data/types.ts';
 import type { Build, BuildClass, Threats } from '../types.ts';
-import { bayesianWinRate, blendMetaScore, META_MIN_GAMES, metaBootValue } from './itemScoring.ts';
+import { bayesianWinRate, blendMetaScore, META_BOOT_ABSENT, META_MIN_GAMES, metaBootValue } from './itemScoring.ts';
 
 const MAGES: BuildClass[] = ['mage-burst', 'mage-battle', 'mage-artillery', 'enchanter'];
 
@@ -13,8 +13,18 @@ const BOOTS_REASON: Record<string, string> = {
   'Ionian Boots of Lucidity': 'build.bootsLucidity',
 };
 
-function findItemByName(db: Db, name: string): Item | undefined {
-  return db.items.filter((i) => i.nameEn === name).sort((a, b) => a.id - b.id)[0];
+function findItemByName(db: Db, name: string, map?: number): Item | undefined {
+  return db.items
+    .filter((i) => i.nameEn === name && (!map || !i.maps?.length || i.maps.includes(map)))
+    .sort((a, b) => a.id - b.id)[0];
+}
+
+function groupStarters(entries: { id: number; count: number }[]): Build['starters'] {
+  const counts = new Map<number, number>();
+  for (const e of entries) {
+    if (e.count > 0) counts.set(e.id, (counts.get(e.id) || 0) + e.count);
+  }
+  return [...counts.entries()].map(([id, count]) => ({ id, count }));
 }
 
 function mainStarter(db: Db, cls: BuildClass, role: string | null, laner: Champion | null): Item | undefined {
@@ -56,12 +66,16 @@ function aramStarters(db: Db, cls: BuildClass): Build['starters'] {
 
 function validMetaStarterIds(db: Db, ids: number[], role: string | null): number[] | null {
   if (!ids.length) return null;
-  const resolved = ids.map((id) => db.itemById[id]).filter((it): it is Item => !!it && it.category !== 'trinket');
+  const targetMap = role === 'ARAM' ? 12 : 11;
+  const resolved = ids
+    .map((id) => db.itemById[id])
+    .filter((it): it is Item => !!it && it.category !== 'trinket' && (!it.maps?.length || it.maps.includes(targetMap)));
   if (resolved.length !== ids.length) return null;
+  const totalGold = resolved.reduce((sum, i) => sum + (i.gold.total || 0), 0);
   if (role === 'ARAM') {
-    const totalGold = resolved.reduce((sum, i) => sum + (i.gold.total || 0), 0);
     return totalGold > 0 && totalGold <= 1400 ? resolved.map((i) => i.id) : null;
   }
+  if (totalGold <= 0 || totalGold > 500) return null;
   if (role === 'JUNGLE' && !resolved.some((i) => i.category === 'jungle')) return null;
   if (role === 'SUPPORT' && !resolved.some((i) => i.category === 'support')) return null;
   if (role !== 'JUNGLE' && role !== 'SUPPORT' && !resolved.some((i) => ['starter', 'component', 'epic'].includes(i.category) && i.gold.total <= 500)) {
@@ -92,7 +106,7 @@ export function pickStarters(
         return sb - sa;
       });
       const chosen = valid[0].ids;
-      const out: Build['starters'] = chosen.map((id) => ({ id, count: 1 }));
+      const out = groupStarters(chosen.map((id) => ({ id, count: 1 })));
       const totalGold = chosen.reduce((sum, id) => sum + (db.itemById[id]?.gold.total || 0), 0);
       const hasPotion = potion && chosen.includes(potion.id);
       const maxBudget = isAram ? 1400 : 500;
@@ -100,7 +114,7 @@ export function pickStarters(
         const count = isAram
           ? Math.min(2, Math.floor((1400 - totalGold) / 50))
           : (role === 'SUPPORT' || totalGold <= 400 ? 2 : 1);
-        if (count > 0) out.push({ id: potion.id, count });
+        if (count > 0) return groupStarters([...out, { id: potion.id, count }]);
       }
       return out;
     }
@@ -147,7 +161,7 @@ export function pickBoots(
       else if (b.nameEn === "Mercury's Treads" && (t.cc >= 1.5 || t.ap >= 0.5)) algoScore = 3.2;
       else if (b.nameEn === 'Plated Steelcaps' && t.ad >= 0.55) algoScore = 3.2;
       const metaVal = metaById.get(b.id) ?? null;
-      const score = blendMetaScore(algoScore, metaVal);
+      const score = blendMetaScore(algoScore, metaVal, META_BOOT_ABSENT);
       if (score > bestScore) {
         best = b;
         bestScore = score;

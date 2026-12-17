@@ -1,5 +1,5 @@
 // In-game widget: on/off, sounds, opacity, size, hotkeys and a preview to position it before a match.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { OverlaySettings } from '../../../core/settings/defaults.ts';
 import { useService, useStore } from '../../../shared/hooks/services.tsx';
 import { useT } from '../../../shared/i18n/useT.ts';
@@ -19,6 +19,8 @@ export function OverlaySection() {
   const o = settings.overlay;
   const [opacity, setOpacity] = useState(Math.round(o.opacity * 100));
   const [size, setSize] = useState(Math.round(o.scale * 100));
+  useEffect(() => { setOpacity(Math.round(o.opacity * 100)); }, [o.opacity]);
+  useEffect(() => { setSize(Math.round(o.scale * 100)); }, [o.scale]);
   const saveOverlay = async (patch: Partial<OverlaySettings>) => {
     save({ overlay: { ...o, ...patch } });
     const failed = await overlay.applySettings();

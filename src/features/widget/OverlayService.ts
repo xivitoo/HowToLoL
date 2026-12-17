@@ -145,6 +145,7 @@ export class OverlayService {
   readonly store = new Store<WidgetState>({ gameActive: false, moveMode: false, preview: false, userHidden: false, opacity: 0.92 });
   private model: GameBuild | null = null;
   private modelKey = '';
+  private pushSeq = 0;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly buildListeners: ((game: PlayingGame, model: GameBuild) => void)[] = [];
 
@@ -189,24 +190,25 @@ export class OverlayService {
     const s = this.store.get();
     if (active !== s.gameActive) {
       this.store.set({ gameActive: active, preview: false, moveMode: false, userHidden: false });
-      this.update();
+      this.update(false);
     } else if (!active && !s.preview && s.moveMode) {
       this.store.set({ moveMode: false });
-      this.update();
+      this.update(false);
     }
     await this.push();
   }
 
-  private update() {
+  private update(shouldPush = true) {
     const { enabled, opacity } = this.settings.value.overlay;
     const s = this.store.get();
     const visible = enabled && !s.userHidden && (s.gameActive || s.moveMode || s.preview);
     this.store.set({ opacity });
     void widgetWindow.apply(visible, s.moveMode);
-    void this.push();
+    if (shouldPush) void this.push();
   }
 
   private async push() {
+    const seq = ++this.pushSeq;
     const { game, oppOverride } = this.live.store.get();
     const playing = isPlaying(game) && !game.demo && !game.result ? game : null;
     const data = this.database.data;
@@ -214,15 +216,26 @@ export class OverlayService {
     if (playing && data) {
       const key = widgetKey(playing, oppOverride);
       if (key !== this.modelKey || !this.model) {
-        this.modelKey = key;
-        this.model = await buildForGame(this.builds, data, playing, oppOverride);
-        this.buildListeners.forEach((fn) => { if (this.model) fn(playing, this.model); });
+        try {
+          const nextModel = await buildForGame(this.builds, data, playing, oppOverride);
+          if (seq !== this.pushSeq) return;
+          const latest = this.live.store.get().game;
+          if (!isPlaying(latest) || latest.demo || latest.result) return;
+          this.modelKey = key;
+          this.model = nextModel;
+          this.buildListeners.forEach((fn) => fn(playing, nextModel));
+        } catch {
+          if (seq === this.pushSeq) this.modelKey = '';
+          return;
+        }
       }
+      if (seq !== this.pushSeq) return;
       if (this.model) payload = buildWidgetPayload(data, playing, this.model);
     } else {
       this.model = null;
       this.modelKey = '';
     }
+    if (seq !== this.pushSeq) return;
     const { language, overlay } = this.settings.value;
     const update: WidgetUpdate = { state: this.store.get(), language, overlay, game: playing, model: this.model, payload };
     await windowMessages.send('overlay', WIDGET_UPDATE, update).catch(() => {});

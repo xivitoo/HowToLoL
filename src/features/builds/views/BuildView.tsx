@@ -3,7 +3,7 @@
 // and shareable PNG build card.
 import { useState } from 'react';
 import { BUILD_MODES, type BuildMode } from '../../../core/data/types.ts';
-import { toMajorMinorPatch } from '../../../core/engine/builds/itemScoring.ts';
+import { isMetaPatchFallback, toMajorMinorPatch } from '../../../core/engine/builds/itemScoring.ts';
 import { useService, useStore } from '../../../shared/hooks/services.tsx';
 import { useAsync } from '../../../shared/hooks/useAsync.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
@@ -36,7 +36,7 @@ export function BuildView() {
   const shown = build && query && build.championId === query.championId ? build : null;
 
   const currentPatch = toMajorMinorPatch(data.meta?.version);
-  const metaFallbackPatch = shown?.metaPatch && currentPatch && shown.metaPatch !== currentPatch ? shown.metaPatch : null;
+  const metaFallbackPatch = isMetaPatchFallback(data.db) && shown?.metaPatch ? shown.metaPatch : null;
   const iconUrl = (rel: string | null | undefined) => (rel ? data.asset(rel) : '');
 
   const choose = async (key: 'championId' | 'enemyId') => {

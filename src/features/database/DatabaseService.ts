@@ -136,7 +136,9 @@ export class DatabaseService {
         if (current && current.sampleGames > 0 && (parsed.sampleGames <= 0 || Object.keys(parsed.champions).length === 0)) {
           return false;
         }
-        if (current && Date.parse(parsed.generatedAt) <= Date.parse(current.generatedAt)) return false;
+        const parsedTs = Date.parse(parsed.generatedAt);
+        const currentTs = current ? Date.parse(current.generatedAt) : Number.NaN;
+        if (current && !Number.isNaN(currentTs) && parsedTs <= currentTs) return false;
         await writeUserMetaBuilds(JSON.stringify(parsed));
         if (this.data) await this.load(this.currentLang);
         return true;

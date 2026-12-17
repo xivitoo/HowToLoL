@@ -16,7 +16,15 @@ export function parseMetaBuilds(text: string | null): MetaBuilds | null {
   const data = parse<unknown>(text, null);
   if (!data || typeof data !== 'object') return null;
   const obj = data as Partial<MetaBuilds>;
-  if (typeof obj.patch !== 'string' || typeof obj.generatedAt !== 'string' || !obj.champions || typeof obj.champions !== 'object') {
+  if (
+    typeof obj.patch !== 'string' ||
+    typeof obj.generatedAt !== 'string' ||
+    Number.isNaN(Date.parse(obj.generatedAt)) ||
+    typeof obj.sampleGames !== 'number' ||
+    !Number.isFinite(obj.sampleGames) ||
+    !obj.champions ||
+    typeof obj.champions !== 'object'
+  ) {
     return null;
   }
   return obj as MetaBuilds;

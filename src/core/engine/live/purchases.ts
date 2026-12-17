@@ -4,10 +4,10 @@ import type { Db } from '../../data/types.ts';
 import type { Build, NextPurchase } from '../types.ts';
 
 // Rune-granted Slightly Magical Boots count as plain Boots when planning purchases.
-const ALIASES: Record<number, number> = { 2422: 1001 };
+export const ALIASES: Record<number, number> = { 2422: 1001 };
 // Boots the shop does not sell, so the database lacks them: Symbiotic Soles and its upgrades
 // (Synchronized Souls, Forever Forward), Mobility Boots, Ghostcrawlers.
-const UNLISTED_BOOTS = new Set([3005, 3010, 3013, 3117, 3176]);
+export const UNLISTED_BOOTS = new Set([3005, 3010, 3013, 3117, 3176]);
 const TRINKETS = new Set([3330, 3340, 3363, 3364, 3513]);
 const INVENTORY_SLOTS = 6;
 
@@ -64,7 +64,7 @@ const ownedParts = (node: PlanNode): number => node.children.reduce((s, c) => s 
 
 // What to buy now towards `node`: the whole item when affordable, else the most expensive
 // missing part that fits in `gold` (null when even the cheapest part is too expensive).
-function buyNow(node: PlanNode, gold: number): PlanNode | null {
+export function buyNow(node: PlanNode, gold: number): PlanNode | null {
   if (node.cost <= gold) return node;
   let best: PlanNode | null = null;
   const visit = (n: PlanNode) => n.children.forEach((c) => {

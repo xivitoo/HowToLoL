@@ -48,8 +48,12 @@ export function metaBootValue(stat: MetaBootStat, roleWinRate: number): number {
   return 2.0 + 4.2 * popularity + wrDelta;
 }
 
-export function blendMetaScore(algoScore: number, metaScore: number | null): number {
-  return metaScore === null ? algoScore : ALGO_WEIGHT * algoScore + META_WEIGHT * metaScore;
+export const META_ITEM_ABSENT = 2.0;
+export const META_BOOT_ABSENT = 1.8;
+
+export function blendMetaScore(algoScore: number, metaScore: number | null, absentMetaScore: number | null = null): number {
+  const effectiveMeta = metaScore ?? absentMetaScore;
+  return effectiveMeta === null ? algoScore : ALGO_WEIGHT * algoScore + META_WEIGHT * effectiveMeta;
 }
 
 const GOLD: Record<string, number> = { ad: 35, ap: 20, armor: 20, mr: 18, hp: 2.67, as: 25, crit: 40, haste: 26.7, lethality: 30, armorPen: 40,
@@ -85,6 +89,8 @@ const CLASS_CORE: Partial<Record<ItemStyle, string[]>> = {
   'ap-attacker': ["Nashor's Tooth", "Guinsoo's Rageblade", "Rabadon's Deathcap", 'Shadowflame', "Zhonya's Hourglass", 'Void Staff', 'Lich Bane', 'Terminus'],
   'caster-ad': ['Trinity Force', 'Manamune', 'Spear of Shojin', "Serylda's Grudge", 'Bloodthirster', 'Essence Reaver', 'Black Cleaver'],
   tank: ['Heartsteel', 'Sunfire Aegis', "Jak'Sho, The Protean", 'Hollow Radiance', 'Unending Despair', "Randuin's Omen", 'Kaenic Rookern', 'Force of Nature', "Warmog's Armor", "Dead Man's Plate"],
+  enchanter: ['Moonstone Renewer', 'Echoes of Helia', 'Ardent Censer', 'Staff of Flowing Water', 'Redemption', 'Dawncore', "Mikael's Blessing", "Shurelya's Battlesong", 'Imperial Mandate'],
+  'support-tank': ['Locket of the Iron Solari', "Knight's Vow", "Zeke's Convergence", 'Trailblazer', 'Redemption', 'Frozen Heart', 'Thornmail', 'Abyssal Mask'],
 };
 
 export function coreBonus(item: Item, cls: ItemStyle): number {
@@ -125,7 +131,7 @@ export function situational(item: Item, cls: ItemStyle, t: Threats): Situational
     if (WEIGHTS[cls].ad && (s.armorPen || f.armorShred || pen)) add(over(d.armor, 90, 30), 'build.penVsArmor', { armor: d.armor });
     if (WEIGHTS[cls].ap && (s.magicPen || f.mrShred || pen)) add(over(d.mr, 55, 20), 'build.penVsMr', { mr: d.mr });
     if (f.maxHpDamage) add(over(d.hp, 2400, 500) * effectScale(item, 'maxHpDamage'), 'build.vsHealth', { hp: d.hp });
-  } else if (dealsDamage && (s.armorPen || s.magicPen || f.maxHpDamage || f.armorShred || f.mrShred) && t.tanks >= 0.35) add(2.5 * t.tanks, 'build.penVsTanks');
+  } else if (!d && dealsDamage && (s.armorPen || s.magicPen || f.maxHpDamage || f.armorShred || f.mrShred) && t.tanks >= 0.35) add(2.5 * t.tanks, 'build.penVsTanks');
   if (s.armor && t.ad >= 0.6) add(2 * t.ad * (squishy ? 0.7 : 1) * (1 - 0.4 * (t.pen ? t.pen.armor : 0)), 'build.armor');
   if (s.mr && t.ap >= 0.5) add(2 * t.ap * (squishy ? 0.7 : 1) * (1 - 0.4 * (t.pen ? t.pen.magic : 0)), 'build.mr');
   if ((s.lifesteal || s.omnivamp || f.healSelf) && (t.antiHeal || 0) >= 0.4) add(-1.5 * (t.antiHeal || 0), 'build.healingCut');

@@ -6,7 +6,7 @@ import { History } from '../../core/history/History.ts';
 import type { HistoryEntry } from '../../core/history/types.ts';
 import { analyzeGames, type Analysis } from '../../core/matches/analyzeGames.ts';
 import { matchDetail, PlayerLookup, syncMatches } from '../../core/matches/clientHistory.ts';
-import { learningHistory } from '../../core/matches/learningEntries.ts';
+import { isLearnEntry, learningHistory } from '../../core/matches/learningEntries.ts';
 import { MatchStore } from '../../core/matches/MatchStore.ts';
 import type { CompactGame, PlayerProfile } from '../../core/matches/types.ts';
 import type { Storage } from '../../core/shared/storage.ts';
@@ -51,7 +51,8 @@ export class MatchHistoryService {
   // Everything the engine learns from: the app's own records plus the client's history.
   learnFrom(): LearningEntry[] {
     const db = this.database.data;
-    return db && this.puuid ? learningHistory(db.db, this.history.list(), this.matches.list(), this.puuid) : this.history.list();
+    const local = this.history.list();
+    return db && this.puuid ? learningHistory(db.db, local, this.matches.list(), this.puuid) : local.filter(isLearnEntry);
   }
 
   async refresh({ deep = false } = {}) {

@@ -6,6 +6,7 @@ import { extractItemFeatures } from '../parse.ts';
 import type { Item, ItemFeatures, RuneData, SummonerSpell } from '../types.ts';
 
 const SR_MAP = '11';
+const ARAM_MAP = '12';
 
 // A pair of finished boots: tagged as boots and built from Boots.
 const isBootsPair = (item: RawJson | undefined) => !!item && (item.tags || []).includes('Boots') && !!item.from;
@@ -27,8 +28,15 @@ function itemCategory(item: RawJson, all: RawJson): string {
   return 'component';
 }
 
+function itemMaps(item: RawJson): number[] {
+  const maps: number[] = [];
+  if (item.maps?.[SR_MAP]) maps.push(11);
+  if (item.maps?.[ARAM_MAP]) maps.push(12);
+  return maps;
+}
+
 function isShopItem(id: string, item: RawJson): boolean {
-  return Number(id) < 10000 && item.maps && item.maps[SR_MAP] && item.gold.purchasable
+  return Number(id) < 10000 && !!item.maps && Boolean(item.maps[SR_MAP] || item.maps[ARAM_MAP]) && item.gold.purchasable
     && !item.requiredChampion && !item.requiredAlly && !item.hideFromAll;
 }
 
@@ -52,6 +60,7 @@ export function buildItems(enItems: RawJson, merakiItems: RawJson = {}): Item[] 
     from: (item.from || []).map(Number),
     into: (item.into || []).map(Number),
     category: itemCategory(item, enItems),
+    maps: itemMaps(item),
     ...features(item, merakiItems[id]),
     icon: `img/item/${id}.png`,
   })).sort((a, b) => a.gold.total - b.gold.total);
@@ -76,7 +85,14 @@ export function buildRunes(enTrees: RawJson[]): RuneData {
 }
 
 export function buildSummoners(enSpells: RawJson): SummonerSpell[] {
-  return Object.values<RawJson>(enSpells).filter((s) => s.modes.includes('CLASSIC')).map((s) => ({
-    id: Number(s.key), key: s.id, nameEn: s.name, cooldown: s.cooldownBurn, icon: `img/summoner/${s.image.full}`,
-  }));
+  return Object.values<RawJson>(enSpells)
+    .filter((s) => Array.isArray(s.modes) && (s.modes.includes('CLASSIC') || s.modes.includes('ARAM')))
+    .map((s) => ({
+      id: Number(s.key),
+      key: s.id,
+      nameEn: s.name,
+      cooldown: s.cooldownBurn,
+      ...(s.modes.includes('CLASSIC') ? {} : { aramOnly: true }),
+      icon: `img/summoner/${s.image.full}`,
+    }));
 }
