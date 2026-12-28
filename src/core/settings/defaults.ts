@@ -15,8 +15,11 @@ export interface OverlaySettings {
   toggleKey: string;
 }
 
+export type ThemeMode = 'dark' | 'light';
+
 export interface SettingsData {
   language: string;
+  theme: ThemeMode;
   leagueDir: string;
   // Champion ids per role.
   pool: Record<string, string[]>;
@@ -42,6 +45,7 @@ export type ProfileSettings = Pick<SettingsData, typeof PROFILE_KEYS[number]>;
 
 export const DEFAULTS: SettingsData = {
   language: DEFAULT_LANGUAGE,
+  theme: 'dark',
   leagueDir: '',
   pool: { TOP: [], JUNGLE: [], MIDDLE: [], BOTTOM: [], SUPPORT: [] },
   preferredPicks: { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, SUPPORT: null },

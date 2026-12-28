@@ -1,6 +1,6 @@
 // Language, League folder and window behaviour.
 import { normalizeLanguage } from '../../../core/data/locales.ts';
-import type { SettingsData } from '../../../core/settings/defaults.ts';
+import type { SettingsData, ThemeMode } from '../../../core/settings/defaults.ts';
 import { useService, useStore } from '../../../shared/hooks/services.tsx';
 import { LANGUAGE_CODES } from '../../../shared/i18n/Translator.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
@@ -31,6 +31,12 @@ export function GeneralSection() {
       <SettingRow label={t('settings.language')}>
         <select className="select" value={normalizeLanguage(s.language)} onChange={(e) => save({ language: e.target.value })}>
           {LANGUAGE_CODES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l] || l}</option>)}
+        </select>
+      </SettingRow>
+      <SettingRow label={t('settings.theme')}>
+        <select className="select" value={s.theme === 'light' ? 'light' : 'dark'} onChange={(e) => save({ theme: e.target.value as ThemeMode })}>
+          <option value="dark">{t('settings.themeDark')}</option>
+          <option value="light">{t('settings.themeLight')}</option>
         </select>
       </SettingRow>
       <SettingRow label={t('settings.leagueDir')} hint={t('settings.leagueDirHint')}>

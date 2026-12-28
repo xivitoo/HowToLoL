@@ -29,6 +29,10 @@ export function WidgetApp() {
     i18n.setLanguage(update.language);
   }, [update, language, i18n]);
 
+  useEffect(() => {
+    document.documentElement.dataset.theme = update?.theme === 'light' ? 'light' : 'dark';
+  }, [update?.theme]);
+
   return (
     <>
       {update ? <Widget update={update} /> : <div id="widget" className="widget" />}

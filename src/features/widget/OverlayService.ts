@@ -236,8 +236,8 @@ export class OverlayService {
       this.modelKey = '';
     }
     if (seq !== this.pushSeq) return;
-    const { language, overlay } = this.settings.value;
-    const update: WidgetUpdate = { state: this.store.get(), language, overlay, game: playing, model: this.model, payload };
+    const { language, theme, overlay } = this.settings.value;
+    const update: WidgetUpdate = { state: this.store.get(), language, theme, overlay, game: playing, model: this.model, payload };
     await windowMessages.send('overlay', WIDGET_UPDATE, update).catch(() => {});
   }
 

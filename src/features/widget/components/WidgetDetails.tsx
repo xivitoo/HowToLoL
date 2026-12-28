@@ -162,7 +162,7 @@ export function WidgetBuildRow({ payload }: { payload: WidgetPayload }) {
     <div className="w-build-cluster">
       <div className="w-strip">
         {payload.buildStrip.map(({ item, owned }, i) => (
-          <div key={`${item.id}-${i}`} className={owned ? 'owned' : ''}>
+          <div key={`${item.id}-${i}`} className={`w-strip-slot ${owned ? 'owned' : ''}`}>
             <WidgetItemBadge item={item} />
           </div>
         ))}

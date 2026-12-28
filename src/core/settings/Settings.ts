@@ -3,8 +3,9 @@
 // profile folder, so several players sharing one computer each keep their own; the rest is shared.
 import { normalizeLanguage } from '../data/locales.ts';
 import { joinPath, queueWrite, readJson, type Storage } from '../shared/storage.ts';
-import { DEFAULTS, PROFILE_KEYS, type ProfileSettings, type SettingsData } from './defaults.ts';
+import { DEFAULTS, PROFILE_KEYS, type ProfileSettings, type SettingsData, type ThemeMode } from './defaults.ts';
 
+const normalizeTheme = (value: unknown): ThemeMode => (value === 'light' ? 'light' : 'dark');
 const pick = <T extends object>(obj: T, keys: readonly string[]): Partial<ProfileSettings> =>
   Object.fromEntries(keys.filter((k) => k in obj).map((k) => [k, (obj as Record<string, unknown>)[k]]));
 const toJson = (data: unknown) => JSON.stringify(data, null, 2);
@@ -29,6 +30,7 @@ export class Settings {
         ...DEFAULTS,
         ...saved,
         language: normalizeLanguage(saved.language),
+        theme: normalizeTheme(saved.theme),
         overlay: { ...DEFAULTS.overlay, ...(saved.overlay || {}) },
       };
     }

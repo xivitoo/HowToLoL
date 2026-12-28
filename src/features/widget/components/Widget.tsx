@@ -1,8 +1,9 @@
-// The in-game widget: horizontal HUD bar with next item, build progress, next skill,
-// objective timers, and lane opponent info refreshed from the live match.
+// The in-game widget: horizontal Hextech HUD bar with next item, build progress, next skill,
+// objective timers, and lane opponent info refreshed from the live match. Supports Dark & Light themes.
 import { useEffect, useRef } from 'react';
 import { widgetWindow } from '../../../platform/index.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
+import { BrandHex } from '../../../shared/ui/BrandHex.tsx';
 import type { PurchaseTier, WidgetUpdate } from '../types.ts';
 import { WidgetNext } from './WidgetNext.tsx';
 import { WidgetBuildRow, WidgetMatchRow } from './WidgetDetails.tsx';
@@ -30,6 +31,14 @@ function playBuyChime(tier: PurchaseTier) {
     });
     setTimeout(() => { void ctx.close(); }, 600);
   } catch { /* audio blocked or unavailable */ }
+}
+
+function MoveGlyph() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 2v12M2 8h12M6 4l2-2 2 2M6 12l2 2 2-2M4 6l-2 2 2 2M12 6l2 2-2 2" />
+    </svg>
+  );
 }
 
 export function Widget({ update }: { update: WidgetUpdate }) {
@@ -70,7 +79,11 @@ export function Widget({ update }: { update: WidgetUpdate }) {
     return () => cancelAnimationFrame(id);
   });
 
-  const move = <span ref={moveButton} className={`w-move ${state.moveMode ? 'on' : ''}`} title={t('overlay.moveButton')}>✥</span>;
+  const move = (
+    <span ref={moveButton} className={`w-move ${state.moveMode ? 'on' : ''}`} title={t('overlay.moveButton')}>
+      <MoveGlyph />
+    </span>
+  );
   const readyClass = alert.tier === 'full' ? 'ready-full' : alert.tier === 'part' ? 'ready-part' : '';
   return (
     <div id="widget" ref={ref} className={`widget ${readyClass} ${state.moveMode ? 'move' : ''}`} style={{ opacity: state.opacity || 0.92 }}>
@@ -78,17 +91,24 @@ export function Widget({ update }: { update: WidgetUpdate }) {
         <>
           <div className="w-top">
             <WidgetNext payload={payload} />
+            <span className="w-sep" aria-hidden="true" />
             <WidgetBuildRow payload={payload} />
             <div className="w-right">
-              <span className="gold-text w-gold">{t('common.gold', { n: payload.gold })}</span>
+              <div className="w-gold-pill">
+                <span className="w-gold-dot" aria-hidden="true" />
+                <span className="gold-text w-gold">{t('common.gold', { n: payload.gold })}</span>
+              </div>
               {move}
             </div>
           </div>
           <WidgetMatchRow game={game} payload={payload} soundEnabled={soundEnabled} />
         </>
       ) : (
-        <div className="w-top">
-          <span className="w-brand">{t('app.name')}</span>
+        <div className="w-top w-preview-row">
+          <div className="w-brand-lockup">
+            <BrandHex size={20} />
+            <span className="w-brand">{t('app.name')}</span>
+          </div>
           <span className="w-muted">{t('overlay.preview')}</span>
           <div className="spacer" />
           {move}

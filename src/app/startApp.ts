@@ -39,7 +39,8 @@ export async function startApp(): Promise<StartedApp> {
   const toast = r.get(ToastController);
 
   await settings.load();
-  const { language, leagueDir, alwaysOnTop } = settings.value;
+  const { language, theme, leagueDir, alwaysOnTop } = settings.value;
+  document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
   i18n.setLanguage(language);
   try {
     await Promise.all([
@@ -98,6 +99,10 @@ export async function startApp(): Promise<StartedApp> {
   settings.onChange((patch, next) => {
     if ('alwaysOnTop' in patch) void mainWindow.setAlwaysOnTop(!!next.alwaysOnTop);
     if ('leagueDir' in patch) client.start(next.leagueDir);
+    if ('theme' in patch) {
+      document.documentElement.dataset.theme = next.theme === 'light' ? 'light' : 'dark';
+      overlay.refresh();
+    }
     if ('language' in patch) {
       i18n.setLanguage(next.language);
       void database.load(next.language).then(() => overlay.refresh());

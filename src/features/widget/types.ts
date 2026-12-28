@@ -1,6 +1,6 @@
 // What the main window sends the widget window: the widget's state, settings, and pre-resolved
 // live match payload so the widget process never has to load the full database into RAM.
-import type { OverlaySettings } from '../../core/settings/defaults.ts';
+import type { OverlaySettings, ThemeMode } from '../../core/settings/defaults.ts';
 import type { Rank } from '../../core/lcu/types.ts';
 import type { PlayingGame } from '../../core/live/types.ts';
 import type { GameBuild } from '../liveGame/index.ts';
@@ -79,6 +79,7 @@ export interface WidgetState {
 export interface WidgetUpdate {
   state: WidgetState;
   language: string;
+  theme?: ThemeMode;
   overlay: OverlaySettings;
   game: PlayingGame | null;
   model: GameBuild | null;
