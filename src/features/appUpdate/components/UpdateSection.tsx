@@ -9,7 +9,7 @@ export function UpdateSection({ version }: { version: string }) {
   const service = useService(AppUpdateService);
   const update = useStore(service.store);
   const text = useUpdateText();
-  const busy = update.state === 'dev' || update.state === 'checking' || update.state === 'downloading';
+  const busy = update.state === 'dev' || update.state === 'portable' || update.state === 'checking' || update.state === 'downloading';
   return (
     <div>
       <p>{text(update, version)}</p>

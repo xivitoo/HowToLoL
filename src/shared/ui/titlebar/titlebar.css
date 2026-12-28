@@ -1,29 +1,33 @@
-/* Title bar of the frameless window: the same in all the apps. Each app's theme sets the colours:
+/* Title bar of the frameless window. Each app's theme sets the colours:
    --titlebar-bg, --titlebar-line (bottom edge), --titlebar-text (the name), --titlebar-button,
    --titlebar-button-hover, --titlebar-button-hover-text, --titlebar-button-press, --window-border. */
-:root { --titlebar-height: 38px; }
+:root { --titlebar-height: 42px; }
 
 .titlebar {
-  flex: none; height: var(--titlebar-height); display: flex; align-items: center; gap: 8px; padding-left: 12px;
+  flex: none; height: var(--titlebar-height); display: flex; align-items: center; gap: 8px; padding-left: 14px;
   background: var(--titlebar-bg); border-bottom: 1px solid var(--titlebar-line); overflow: hidden;
+  backdrop-filter: blur(12px);
 }
-.titlebar-brand { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.titlebar-brand { flex: none; display: flex; align-items: center; gap: 9px; min-width: 0; }
 .titlebar-icon { width: 22px; height: 22px; display: grid; place-items: center; flex: none; }
 .titlebar-icon > img, .titlebar-icon > svg { width: 22px; height: 22px; display: block; }
 .titlebar-name {
-  color: var(--titlebar-text); font: 700 12px/1 "Segoe UI", "Segoe UI Variable", system-ui, sans-serif;
-  letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap;
+  color: var(--titlebar-text);
+  font: 700 13px/1 var(--font-display, "Cinzel", Georgia, serif);
+  letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap;
 }
 .titlebar-by {
-  color: var(--muted, #8a8f9c); font: 500 11px/1 "Segoe UI", "Segoe UI Variable", system-ui, sans-serif;
-  letter-spacing: 0.04em; white-space: nowrap;
+  color: var(--muted, #8b9ab0);
+  font: 500 11px/1 var(--font, "Plus Jakarta Sans", system-ui, sans-serif);
+  letter-spacing: 0.04em; white-space: nowrap; opacity: 0.85;
 }
-.titlebar-extra { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 6px; margin-left: 14px; overflow: hidden; }
+.titlebar-extra { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 6px; margin-left: 16px; overflow: hidden; }
 
 .titlebar-controls { flex: none; display: flex; height: 100%; margin-left: auto; }
 .titlebar-button {
   width: 46px; height: 100%; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0;
   background: transparent; color: var(--titlebar-button); cursor: default; outline: none;
+  transition: background 140ms ease, color 140ms ease;
 }
 .titlebar-button:hover { background: var(--titlebar-button-hover); color: var(--titlebar-button-hover-text); }
 .titlebar-button:active { background: var(--titlebar-button-press); }
@@ -40,7 +44,7 @@
 
 @media (max-width: 680px) {
   .titlebar { padding-left: 10px; }
-  .titlebar-name { letter-spacing: 0.07em; }
+  .titlebar-name { letter-spacing: 0.08em; font-size: 12px; }
   .titlebar-button { width: 36px; }
 }
 

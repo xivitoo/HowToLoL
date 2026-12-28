@@ -1,10 +1,12 @@
-/* Runes, summoner spells, skill order, live match and the app update banner */
+/* Modern Hextech runes, summoner spells, skill order, live match and update banner */
 body { display: flex; flex-direction: column; }
 .shell { flex: 1; min-height: 0; min-width: 0; height: auto; }
 
 .update-banner {
-  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; padding: 6px 16px; font-size: 13px; text-align: center;
-  background: linear-gradient(90deg, rgba(10, 200, 185, 0.18), rgba(200, 170, 110, 0.12)); border-bottom: 1px solid rgba(10, 200, 185, 0.4); color: var(--gold-hi);
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; padding: 7px 16px;
+  font-size: 12.5px; text-align: center;
+  background: linear-gradient(90deg, rgba(10, 200, 185, 0.14), rgba(200, 170, 110, 0.1));
+  border-bottom: 1px solid rgba(10, 200, 185, 0.34); color: var(--gold-hi);
 }
 .update-banner[hidden] { display: none; }
 
@@ -13,83 +15,117 @@ body { display: flex; flex-direction: column; }
 .loadout-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .rune-page { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; margin-bottom: 10px; }
 .rune-col { display: grid; gap: 10px; align-content: start; min-width: 0; }
-.tree-head { display: flex; align-items: center; gap: 8px; color: var(--gold); text-transform: uppercase; font-size: 12px; letter-spacing: 0.06em; }
+.tree-head { display: flex; align-items: center; gap: 8px; color: var(--gold); text-transform: uppercase; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; }
 .tree-head img { width: 22px; height: 22px; }
 .keystone { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .keystone strong { color: var(--gold-hi); font-size: 15px; }
 .rune-row, .shards { display: grid; gap: 8px; }
 .rune-cell { display: flex; align-items: center; gap: 10px; font-size: 13px; min-width: 0; }
 .rune-text { display: grid; gap: 2px; min-width: 0; }
-.rune-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 11px; line-height: 1.35; }
-/* Rune guide: keystone tip, enemy keystones (rune panel, Enemies tab, loading screen) */
-.rune-tip { margin: 0; font-size: 12px; line-height: 1.4; color: var(--text); }
+.rune-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 11px; line-height: 1.38; }
+
+.rune-tip { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text); }
 .rune-tip-label { color: var(--gold); font-weight: 700; margin-right: 6px; }
 .rune-watch-list { display: grid; gap: 8px; margin-bottom: 10px; }
 .rune-watch { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
-.rune-watch-main { display: grid; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.35; }
+.rune-watch-main { display: grid; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.38; }
 .rune-watch-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rune-watch-name strong { color: var(--gold-hi); }
 .rune-watch-text { color: var(--muted); }
 .enemy-keystone { display: grid; gap: 8px; }
-.rune-icon { width: 34px; height: 34px; border-radius: 50%; background: var(--bg-0); border: 1px solid var(--gold-dim); flex: none; display: grid; place-items: center; overflow: hidden; }
+.rune-icon {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--bg-0); border: 1px solid var(--line-gold);
+  flex: none; display: grid; place-items: center; overflow: hidden;
+}
 .rune-icon img { width: 100%; height: 100%; }
-.rune-icon.lg { width: 56px; height: 56px; border: 2px solid var(--gold); }
+.rune-icon.lg { width: 56px; height: 56px; border: 2px solid var(--gold); box-shadow: 0 0 18px rgba(200, 170, 110, 0.2); }
 .rune-icon.sm { width: 24px; height: 24px; }
 .rune-icon.shard img { width: 70%; height: 70%; }
 
 .skill-max { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 6px 0 12px; }
-.skill-max .arrow { color: var(--gold-dim); font-size: 20px; }
-.skill-key { position: relative; width: 40px; height: 40px; border: 1px solid var(--gold-dim); flex: none; }
+.skill-max .arrow { color: var(--gold-dim); font-size: 18px; }
+.skill-key { position: relative; width: 42px; height: 42px; border: 1px solid var(--line-gold); border-radius: 8px; overflow: hidden; flex: none; }
 .skill-key img { width: 100%; height: 100%; }
-.skill-key span { position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--bg-0); border: 1px solid var(--gold-dim); color: var(--gold-hi); }
+.skill-key span {
+  position: absolute; right: 2px; bottom: 2px; width: 16px; height: 16px; border-radius: 4px;
+  display: grid; place-items: center;
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 700;
+  background: rgba(3, 8, 17, 0.9); border: 1px solid var(--line-gold); color: var(--gold-hi);
+}
 .skill-grid { display: grid; gap: 3px; overflow-x: auto; padding-bottom: 4px; }
 .skill-row { display: grid; grid-template-columns: 22px repeat(18, minmax(18px, 1fr)); gap: 3px; min-width: 400px; }
-.skill-label { color: var(--gold); font-weight: 700; font-size: 12px; display: grid; place-items: center; }
-.skill-cell { height: 20px; background: var(--bg-0); border: 1px solid var(--line); font-size: 10px; display: grid; place-items: center; color: var(--bg-0); }
-.skill-cell.on { background: linear-gradient(180deg, #0a5f66, #063a40); border-color: var(--teal); color: var(--gold-hi); }
-.skill-cell.done { opacity: 0.45; }
+.skill-label { color: var(--gold); font-family: var(--font-mono); font-weight: 700; font-size: 11.5px; display: grid; place-items: center; }
+.skill-cell {
+  height: 22px; background: rgba(3, 8, 17, 0.72); border: 1px solid var(--line); border-radius: 4px;
+  font-family: var(--font-mono); font-size: 10px; display: grid; place-items: center; color: transparent;
+}
+.skill-cell.on { background: linear-gradient(180deg, #0d7982, #074a52); border-color: rgba(62, 232, 218, 0.55); color: #f2ffff; }
+.skill-cell.done { opacity: 0.42; }
 .skill-cell.next { outline: 2px solid var(--gold-hi); outline-offset: 1px; opacity: 1; }
 .live > .build-section { margin-bottom: 14px; }
-.skill-cell.on.ult { background: linear-gradient(180deg, #785a28, #463714); border-color: var(--gold); }
+.skill-cell.on.ult { background: linear-gradient(180deg, #987334, #59431d); border-color: var(--gold); color: var(--gold-hi); }
 
 /* Live match */
-.empty-state { padding: clamp(18px, 3vw, 30px); text-align: center; display: grid; gap: 8px; }
-.live-gold { font-size: 18px; font-weight: 700; }
+.empty-state { padding: clamp(22px, 3.5vw, 38px); text-align: center; display: grid; gap: 10px; }
+.live-gold { font-family: var(--font-mono); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .live-threats { margin-top: 10px; }
 .owned-wrap { position: relative; }
-.owned-wrap.owned::after { content: "✓"; position: absolute; right: -4px; top: -6px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; background: var(--green); color: #fff; }
+.owned-wrap.owned::after {
+  content: "✓"; position: absolute; right: -4px; top: -5px; width: 16px; height: 16px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--green); color: #03150e;
+}
 .owned-wrap.owned .item-icon { border-color: var(--green); }
 .next-body { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .next-body h3 { margin-bottom: 4px; }
 .next-body .chip { margin-top: 6px; }
 .next-parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.next-part.owned .item-icon { border-color: var(--green); opacity: 0.6; }
-.buy-now { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 6px 8px; border: 1px solid rgba(63, 178, 127, 0.45);
-  border-radius: var(--radius); background: rgba(63, 178, 127, 0.08); }
+.next-part.owned .item-icon { border-color: var(--green); opacity: 0.58; }
+.buy-now {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 7px 10px;
+  border: 1px solid rgba(51, 199, 133, 0.38); border-radius: var(--radius);
+  background: rgba(51, 199, 133, 0.08);
+}
 .buy-now strong { color: var(--gold-hi); }
-.enemy-title { color: var(--red); margin-bottom: 10px; }
-.ally-title { color: var(--teal); margin-bottom: 10px; }
-.live-kda { color: var(--gold-hi); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.enemy-title { color: #ff6b80; margin-bottom: 10px; }
+.ally-title { color: var(--teal-hi); margin-bottom: 10px; }
+.live-kda { color: var(--gold-hi); font-family: var(--font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .live-items { gap: 4px; }
 .live-loadout { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
 .live-loadout .item-icon { width: 24px; height: 24px; }
 .live-loadout .rune-icon { margin-left: 4px; }
 .starters { margin: 10px 0 8px; }
-.loadout-current { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 10px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-0); }
-.loadout-current.match { border-color: rgba(63, 178, 127, 0.45); }
-.loadout-current.differs { border-color: rgba(232, 64, 87, 0.45); }
+.loadout-current {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; margin-bottom: 12px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: rgba(4, 10, 21, 0.68);
+}
+.loadout-current.match { border-color: rgba(51, 199, 133, 0.4); }
+.loadout-current.differs { border-color: rgba(232, 70, 94, 0.4); }
 .loadout-current strong { color: var(--gold-hi); }
 .loadout-current .chip { margin-left: auto; }
 .spell-slot { position: relative; }
 .spell-slot .item-icon { width: 30px; height: 30px; }
-.spell-slot kbd { position: absolute; right: -4px; bottom: -4px; font: 700 9px var(--font); padding: 0 3px; background: var(--bg-0); border: 1px solid var(--gold-dim); color: var(--gold-hi); }
-.sit-item { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: var(--radius); margin: 0 8px 8px 0; flex-wrap: wrap; max-width: 100%; }
+.spell-slot kbd {
+  position: absolute; right: -4px; bottom: -4px;
+  font: 700 9px var(--font-mono); padding: 1px 4px; border-radius: 4px;
+  background: var(--bg-0); border: 1px solid var(--line-gold); color: var(--gold-hi);
+}
+.sit-item {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: rgba(4, 10, 21, 0.45);
+  margin: 0 8px 8px 0; flex-wrap: wrap; max-width: 100%;
+}
 
-/* Loading screen: both teams with briefs before the game reports data */
+/* Loading screen */
 .roster-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; align-items: start; }
 .roster-list { display: grid; gap: 6px; }
-.roster-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; min-width: 0; }
-.roster-row.me { border-color: rgba(10, 200, 185, 0.5); background: linear-gradient(90deg, rgba(10, 200, 185, 0.12), transparent); }
+.roster-row {
+  display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px;
+  border: 1px solid transparent; border-radius: var(--radius); min-width: 0;
+  transition: background 150ms var(--ease), border-color 150ms var(--ease);
+}
+.roster-row:hover { background: rgba(255, 255, 255, 0.03); border-color: var(--line); }
+.roster-row.me { border-color: rgba(10, 200, 185, 0.45); background: linear-gradient(90deg, rgba(10, 200, 185, 0.12), transparent); }
 .roster-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .roster-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .roster-name strong { color: var(--gold-hi); }

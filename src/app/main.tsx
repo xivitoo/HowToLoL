@@ -9,6 +9,7 @@ import '../styles/app.css';
 import '../styles/app-history.css';
 import { mainWindow } from '../platform/index.ts';
 import { ServicesProvider } from '../shared/hooks/services.tsx';
+import { BrandHex } from '../shared/ui/BrandHex.tsx';
 import { App } from './App.tsx';
 import { startApp } from './startApp.ts';
 
@@ -47,7 +48,10 @@ function StartupErrorScreen({ error }: { error: unknown }) {
           userSelect: 'none',
         }}
       >
-        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', color: '#c8aa6e' }}>HOWTOLOL</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', color: '#f4ebd7' }}>
+          <BrandHex size={20} />
+          HOWTOLOL
+        </span>
         <button
           type="button"
           className="btn small"

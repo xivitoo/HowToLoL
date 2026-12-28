@@ -3,7 +3,7 @@
 import { errorMessage, type UpdaterAdapter } from '../../platform/index.ts';
 import { Store } from '../../shared/lib/Store.ts';
 
-export type UpdatePhase = 'dev' | 'idle' | 'checking' | 'available' | 'latest' | 'downloading' | 'downloaded' | 'error';
+export type UpdatePhase = 'dev' | 'portable' | 'idle' | 'checking' | 'available' | 'latest' | 'downloading' | 'downloaded' | 'error';
 export interface UpdateState { state: UpdatePhase; version?: string; pct?: number; error?: string }
 
 const FIRST_CHECK_MS = 5000;
@@ -11,16 +11,16 @@ const FIRST_CHECK_MS = 5000;
 export class AppUpdateService {
   readonly store: Store<UpdateState>;
 
-  constructor(private readonly updater: UpdaterAdapter, private readonly packaged: boolean) {
-    this.store = new Store<UpdateState>({ state: packaged ? 'idle' : 'dev' });
+  constructor(private readonly updater: UpdaterAdapter, private readonly packaged: boolean, private readonly portable = false) {
+    this.store = new Store<UpdateState>({ state: portable ? 'portable' : packaged ? 'idle' : 'dev' });
   }
 
   start() {
-    if (this.packaged) setTimeout(() => { void this.check(); }, FIRST_CHECK_MS);
+    if (this.packaged && !this.portable) setTimeout(() => { void this.check(); }, FIRST_CHECK_MS);
   }
 
   async check() {
-    if (!this.packaged) return;
+    if (!this.packaged || this.portable) return;
     this.store.set({ state: 'checking' });
     try {
       const update = await this.updater.check();

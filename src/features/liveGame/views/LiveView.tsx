@@ -38,7 +38,7 @@ export function LiveView({ unsupported }: { unsupported: boolean }) {
   const { game: g, data } = shown;
   const setOpponent = (key: string | null) => live.setOpponent(key);
   const tab = {
-    now: <NowTab game={g} data={data} oppOverride={oppOverride} onOpponent={() => data.opp && setUi({ ...ui, tab: 'enemies', focus: data.opp.name })} onSetOpponent={setOpponent} />,
+    now: <NowTab game={g} data={data} oppOverride={oppOverride} onOpponent={() => data.opp && setUi({ ...ui, tab: 'enemies', focus: data.opp.name })} onSelectEnemy={(focus) => setUi({ ...ui, tab: 'enemies', focus })} onSetOpponent={setOpponent} />,
     enemies: <EnemiesTab game={g} data={data} focus={ui.focus} oppOverride={oppOverride} onFocus={(focus) => setUi({ ...ui, focus })} onSetOpponent={setOpponent} />,
     teams: <TeamsTab game={g} data={data} sort={ui.sort} onSort={(sort) => setUi({ ...ui, sort })} onSetOpponent={setOpponent} />,
     charts: <ChartsTab game={g} />,

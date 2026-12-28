@@ -8,6 +8,7 @@ import { ItemIcon, useGameData } from '../../database/index.ts';
 import { StatTile } from '../../matchHistory/index.ts';
 import { csPerMin, needsStarters, type GameBuild } from '../gameModel.ts';
 import { DuelCard } from './DuelCard.tsx';
+import { EnemyRanksCard } from './EnemyRanksCard.tsx';
 import { NextItemCard } from './NextItemCard.tsx';
 import { SkillCard } from './SkillCard.tsx';
 
@@ -16,10 +17,11 @@ interface Props {
   data: GameBuild;
   oppOverride: string | null;
   onOpponent: () => void;
+  onSelectEnemy: (name: string) => void;
   onSetOpponent: (key: string | null) => void;
 }
 
-export function NowTab({ game, data: model, oppOverride, onOpponent, onSetOpponent }: Props) {
+export function NowTab({ game, data: model, oppOverride, onOpponent, onSelectEnemy, onSetOpponent }: Props) {
   const t = useT();
   const data = useGameData();
   const { build, fullIds, opp, adapted } = model;
@@ -50,6 +52,7 @@ export function NowTab({ game, data: model, oppOverride, onOpponent, onSetOppone
           <DuelCard game={game} opp={opp} oppOverride={oppOverride} onOpen={onOpponent} onSetOpponent={onSetOpponent} />
         </div>
       </div>
+      <EnemyRanksCard enemies={game.enemies} opp={opp} onSelectEnemy={onSelectEnemy} />
       {build.situational.length ? (
         <div className="card">
           <div className="card-kicker">{t('build.situational')}</div>

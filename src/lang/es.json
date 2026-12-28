@@ -321,6 +321,7 @@
   "appUpdate.download": "Descargar",
   "appUpdate.install": "Reiniciar e instalar",
   "appUpdate.dev": "Modo desarrollo — actualizaciones desactivadas.",
+  "appUpdate.portable": "Versión portable — actualizaciones automáticas desactivadas.",
   "appUpdate.checking": "Buscando actualizaciones…",
   "appUpdate.available": "Hay una nueva versión de HowToLoL disponible: {version}.",
   "appUpdate.downloading": "Descargando actualización… {pct}%",
@@ -790,5 +791,8 @@
   "settings.banSlotHint": "Haz clic para cambiar o limpiar tu bloqueo preferido",
   "draft.autoAccepted": "Cola aceptada automáticamente.",
   "draft.autoPickPreselected": "{champ} preseleccionado para tu rol.",
-  "draft.autoBanPreselected": "Bloqueo de {champ} preseleccionado."
+  "draft.autoBanPreselected": "Bloqueo de {champ} preseleccionado.",
+  "live.enemyRanks": "Rangos del equipo enemigo",
+  "live.enemyRanksHint": "Pulsa un rival para ver sus detalles",
+  "live.noRank": "—"
 }

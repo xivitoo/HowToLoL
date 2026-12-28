@@ -4,150 +4,2301 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HowToLoL — Asistente nativo para League of Legends · Cero Overwolf</title>
+  <meta name="description" content="HowToLoL de XivIoT: asistente nativo y ultraligero para League of Legends construido con Tauri 2, Rust y React. Counter-picks, builds adaptativas en vivo, runas automáticas, rangos enemigos en partida, overlay con temporizadores e historial local. Cero Overwolf." />
+  <meta property="og:title" content="HowToLoL — Asistente nativo para League of Legends" />
+  <meta property="og:description" content="Counter-picks, builds adaptativas, overlay ligero con temporizadores e historial 100 % local. Sin Overwolf, sin anuncios, código abierto MIT." />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#030811" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #05070a;
-      --surface: #0b0f15;
-      --border: #1e2631;
-      --text: #f3f5f7;
-      --muted: #8b96a5;
-      --accent: #ffffff;
+      --bg: #030811;
+      --bg-alt: #060e1a;
+      --surface: #0a1526;
+      --surface-hi: #0f1f36;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-gold: rgba(200, 170, 110, 0.22);
+      --line-gold-hi: rgba(200, 170, 110, 0.42);
+      --line-teal: rgba(10, 200, 185, 0.34);
+      --text: #eef2f7;
+      --muted: #93a4bc;
+      --subtle: #667892;
+      --gold-hi: #f4ebd7;
       --gold: #c8aa6e;
+      --gold-dim: #7c602e;
+      --teal-hi: #7ff5ea;
+      --teal: #0ac8b9;
+      --teal-deep: #078c9c;
+      --font-display: 'Cinzel', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --max-w: 1160px;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
       background: var(--bg);
       color: var(--text);
-      font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif;
-      line-height: 1.55;
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.6;
       -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 980px; margin: 0 auto; padding: 36px 24px 80px; }
-    header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 48px; border-bottom: 1px solid var(--border); }
-    .brand { font-weight: 800; letter-spacing: 0.08em; font-size: 15px; }
-    .brand span { color: var(--muted); font-weight: 500; margin-left: 8px; }
-    .pill { border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--muted); }
-    .hero { padding: 64px 0 56px; }
-    .tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin-bottom: 16px; }
-    h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; letter-spacing: -0.03em; max-width: 760px; margin-bottom: 20px; }
-    .lead { color: var(--muted); font-size: 18px; max-width: 640px; margin-bottom: 32px; }
-    .cta-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
-    .btn {
-      display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 8px;
-      font-weight: 700; font-size: 15px; text-decoration: none; transition: transform .15s ease, opacity .15s ease;
+
+    body {
+      background:
+        radial-gradient(ellipse 100% 60% at 50% 0%, rgba(10, 200, 185, 0.06), transparent 55%),
+        radial-gradient(ellipse 80% 40% at 85% 30%, rgba(200, 170, 110, 0.05), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      letter-spacing: 0.008em;
+      overflow-x: hidden;
     }
-    .btn-primary { background: var(--accent); color: #05070a; }
-    .btn-primary:hover { transform: translateY(-1px); opacity: .92; }
-    .btn-ghost { border: 1px solid var(--border); color: var(--text); }
-    .btn-ghost:hover { border-color: #3a4759; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 48px 0; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
-    .card h3 { font-size: 16px; margin-bottom: 8px; }
-    .card p { color: var(--muted); font-size: 14px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-    th, td { text-align: left; padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 14px; }
-    th { color: var(--muted); font-weight: 600; background: #080b10; }
-    tr:last-child td { border-bottom: none; }
-    .yes { color: #ffffff; font-weight: 700; }
-    .no { color: var(--muted); }
-    footer { margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 12px; }
+
+    img { display: block; max-width: 100%; }
+    a { color: inherit; }
+
+    :focus-visible {
+      outline: 2px solid var(--teal);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 28px;
+    }
+
+    /* ── Top Bar (3-zone contract) ─────────────────────────────────── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(3, 8, 17, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+      height: 64px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+      color: var(--gold-hi);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .brand svg {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 8px rgba(10, 200, 185, 0.28));
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+      position: relative;
+      padding: 6px 0;
+      transition: color 160ms var(--ease);
+    }
+
+    .nav-links a::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background: var(--gold);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 180ms var(--ease);
+    }
+
+    .nav-links a:hover { color: var(--gold-hi); }
+    .nav-links a:hover::after { transform: scaleX(1); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 11px 22px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 13.5px;
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      border: 1px solid transparent;
+      min-height: 40px;
+      transition: transform 160ms var(--ease), background 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
+    }
+
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #dfc389 0%, #c8aa6e 100%);
+      color: #060d18;
+      border-color: rgba(244, 235, 215, 0.45);
+      box-shadow: 0 8px 24px -10px rgba(200, 170, 110, 0.5);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(180deg, #ecd5a2 0%, #d4b87c 100%);
+      transform: translateY(-1px);
+    }
+
+    .btn-compact {
+      padding: 8px 16px;
+      font-size: 13px;
+      min-height: 36px;
+    }
+
+    .btn-secondary {
+      background: rgba(15, 31, 54, 0.65);
+      color: var(--text);
+      border-color: var(--line-gold);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(20, 40, 68, 0.85);
+      border-color: var(--line-gold-hi);
+      color: var(--gold-hi);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border-color: var(--line);
+    }
+
+    .btn-ghost:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    /* ── Hero ──────────────────────────────────────────────────────── */
+    .hero {
+      position: relative;
+      padding: 76px 0 64px;
+      border-bottom: 1px solid var(--line);
+      overflow: hidden;
+      background: linear-gradient(180deg, #06101e 0%, var(--bg) 100%);
+    }
+
+    .hero-media {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 45%;
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    .hero-scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(3, 8, 17, 0.72) 0%, rgba(3, 8, 17, 0.56) 45%, rgba(3, 8, 17, 0.96) 100%),
+        linear-gradient(90deg, rgba(3, 8, 17, 0.9) 0%, rgba(3, 8, 17, 0.48) 58%, rgba(3, 8, 17, 0.72) 100%);
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+      gap: 48px;
+      align-items: center;
+    }
+
+    .meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--gold);
+      margin-bottom: 18px;
+      font-weight: 500;
+    }
+
+    .meta-sep { color: var(--subtle); }
+
+    .hero h1 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: clamp(2.1rem, 4.1vw, 3.4rem);
+      line-height: 1.12;
+      letter-spacing: 0.015em;
+      color: var(--gold-hi);
+      text-wrap: balance;
+      margin-bottom: 20px;
+    }
+
+    .hero-lead {
+      color: #c3cfe0;
+      font-size: 16px;
+      line-height: 1.65;
+      max-width: 58ch;
+      margin-bottom: 30px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .release-inline {
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .release-inline strong {
+      color: var(--teal-hi);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    /* Hero Crest & Live Snapshot Card */
+    .hero-panel {
+      background: linear-gradient(180deg, rgba(10, 21, 38, 0.88), rgba(6, 14, 26, 0.92));
+      border: 1px solid var(--line-gold);
+      border-radius: var(--radius);
+      padding: 28px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: inset 0 1px 0 rgba(244, 235, 215, 0.08), 0 24px 60px -24px rgba(0, 0, 0, 0.85);
+    }
+
+    .hero-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+
+    .hero-panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--gold-hi);
+      margin-bottom: 2px;
+    }
+
+    .hero-panel-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .hero-version-big {
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--gold-hi);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      margin-bottom: 4px;
+    }
+
+    .hero-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 18px;
+      margin-bottom: 20px;
+    }
+
+    .mini-stat-label {
+      font-size: 12px;
+      color: var(--subtle);
+      margin-bottom: 2px;
+    }
+
+    .mini-stat-val {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-panel-links {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .text-link {
+      color: var(--teal-hi);
+      text-decoration: none;
+      font-weight: 500;
+      transition: color 160ms var(--ease);
+    }
+
+    .text-link:hover { color: var(--gold-hi); text-decoration: underline; }
+
+    /* Proof Strip below Hero */
+    .proof-strip {
+      position: relative;
+      z-index: 2;
+      margin-top: 48px;
+      padding-top: 28px;
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .proof-value {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--gold-hi);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 4px;
+    }
+
+    .proof-label {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* ── Sections ──────────────────────────────────────────────────── */
+    section.block {
+      padding: 84px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    section.block.alt {
+      background: var(--bg-alt);
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 42px;
+    }
+
+    .section-kicker {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--teal);
+      margin-bottom: 8px;
+      letter-spacing: 0.04em;
+    }
+
+    .section-head h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.6rem, 2.8vw, 2.25rem);
+      font-weight: 700;
+      color: var(--gold-hi);
+      line-height: 1.18;
+      text-wrap: balance;
+    }
+
+    .section-desc {
+      max-width: 56ch;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    /* ── Bento Capabilities ────────────────────────────────────────── */
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .bento-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 180ms var(--ease), transform 180ms var(--ease);
+    }
+
+    .bento-card:hover {
+      border-color: var(--line-gold);
+      transform: translateY(-2px);
+    }
+
+    .span-7 { grid-column: span 7; }
+    .span-5 { grid-column: span 5; }
+    .span-6 { grid-column: span 6; }
+    .span-4 { grid-column: span 4; }
+    .span-8 { grid-column: span 8; }
+    .span-12 { grid-column: span 12; }
+
+    .bento-card.with-art {
+      background: #071222;
+      justify-content: flex-end;
+      min-height: 290px;
+    }
+
+    .card-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.44;
+      pointer-events: none;
+    }
+
+    .card-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(6, 14, 26, 0.35) 0%, rgba(6, 14, 26, 0.92) 72%, rgba(6, 14, 26, 0.98) 100%);
+      pointer-events: none;
+    }
+
+    .bento-card > .card-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-index {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bento-card h3 {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.28;
+    }
+
+    .bento-card p {
+      color: var(--muted);
+      font-size: 14.5px;
+      line-height: 1.62;
+    }
+
+    .feature-list {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .feature-list li {
+      position: relative;
+      padding-left: 16px;
+      font-size: 13.5px;
+      color: #c7d2e2;
+      line-height: 1.5;
+    }
+
+    .feature-list li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0.62em;
+      width: 5px;
+      height: 5px;
+      background: var(--teal);
+      transform: rotate(45deg);
+    }
+
+    .feature-list strong { color: var(--gold-hi); font-weight: 600; }
+
+    /* ── Overlay Showcase ──────────────────────────────────────────── */
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 44px;
+      align-items: center;
+    }
+
+    .hud-preview {
+      background: linear-gradient(180deg, #0b182c 0%, #060e1a 100%);
+      border: 1px solid var(--line-gold);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 28px 60px -28px rgba(0, 0, 0, 0.85);
+    }
+
+    .hud-caption {
+      font-size: 12px;
+      color: var(--subtle);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hud-bar {
+      background: rgba(5, 11, 22, 0.94);
+      border: 1px solid rgba(200, 170, 110, 0.34);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .hud-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .hud-label {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .hud-next {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--gold-hi);
+    }
+
+    .hud-gold {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--teal-hi);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-skill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      background: rgba(10, 200, 185, 0.14);
+      border: 1px solid var(--line-teal);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--teal-hi);
+    }
+
+    .hud-timers {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .timer-cell {
+      background: rgba(12, 24, 44, 0.72);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 10px 10px;
+    }
+
+    .timer-name {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .timer-clock {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-sub {
+      font-size: 11px;
+      color: var(--subtle);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      font-size: 13.5px;
+    }
+
+    .timer-table th, .timer-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+
+    .timer-table th {
+      color: var(--subtle);
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+
+    .timer-table td.mono {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--gold-hi);
+      white-space: nowrap;
+    }
+
+    /* ── Interactive Tabs (Comparison & Settings) ──────────────────── */
+    .tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      background: rgba(10, 21, 38, 0.85);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin-bottom: 24px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 160ms var(--ease), color 160ms var(--ease);
+    }
+
+    .tab-btn:hover { color: var(--text); }
+
+    .tab-btn[aria-selected="true"] {
+      background: rgba(200, 170, 110, 0.16);
+      color: var(--gold-hi);
+      box-shadow: inset 0 0 0 1px var(--line-gold);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 600px;
+    }
+
+    table.data-table th, table.data-table td {
+      padding: 14px 20px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+      vertical-align: top;
+    }
+
+    table.data-table th {
+      background: rgba(6, 14, 26, 0.72);
+      color: var(--gold);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    table.data-table tr:last-child td { border-bottom: none; }
+    table.data-table td.yes { color: var(--teal-hi); font-weight: 600; }
+    table.data-table td.no { color: var(--muted); }
+    table.data-table td.def {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--gold-hi);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* ── Releases Section (Live GitHub) ────────────────────────────── */
+    .release-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .release-card {
+      background: var(--surface);
+      border: 1px solid var(--line-gold);
+      border-radius: var(--radius);
+      padding: 28px;
+    }
+
+    .release-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 20px;
+    }
+
+    .release-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--gold-hi);
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+
+    .release-meta {
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .release-notes {
+      font-size: 14px;
+      color: #c8d3e2;
+      line-height: 1.65;
+      display: grid;
+      gap: 10px;
+    }
+
+    .release-notes h4 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-top: 8px;
+    }
+
+    .release-notes ul {
+      padding-left: 20px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .release-notes code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: var(--teal-hi);
+    }
+
+    .assets-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .history-list {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .history-list h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--gold-hi);
+      margin-bottom: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .rel-item {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 11px 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--text);
+      font-family: var(--font-body);
+      transition: background 150ms var(--ease), border-color 150ms var(--ease);
+    }
+
+    .rel-item:hover {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: var(--line);
+    }
+
+    .rel-item.active {
+      background: rgba(200, 170, 110, 0.12);
+      border-color: var(--line-gold);
+    }
+
+    .rel-item-tag {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--gold-hi);
+    }
+
+    .rel-item-date {
+      font-size: 12px;
+      color: var(--subtle);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* ── Architecture & Install ────────────────────────────────────── */
+    .arch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 28px;
+    }
+
+    .panel h3 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--gold-hi);
+      margin-bottom: 8px;
+    }
+
+    .panel > p {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 18px;
+    }
+
+    .steps {
+      list-style: none;
+      display: grid;
+      gap: 14px;
+      counter-reset: step;
+    }
+
+    .steps li {
+      counter-increment: step;
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 12px;
+      align-items: start;
+      font-size: 14px;
+      color: #c8d3e2;
+    }
+
+    .steps li::before {
+      content: counter(step);
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gold-hi);
+      background: rgba(200, 170, 110, 0.14);
+      border: 1px solid var(--line-gold);
+    }
+
+    .tree {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.7;
+      color: #c6d5e8;
+      background: #050c17;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 18px 20px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .tree .dim { color: var(--subtle); }
+    .tree .dir { color: var(--gold-hi); font-weight: 600; }
+
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 22px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .copy-btn {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .copy-btn:hover { color: var(--gold-hi); border-color: var(--line-gold); }
+
+    /* ── FAQ ───────────────────────────────────────────────────────── */
+    .faq-list {
+      display: grid;
+      gap: 12px;
+      max-width: 860px;
+    }
+
+    details.faq-item {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      transition: border-color 160ms var(--ease);
+    }
+
+    details.faq-item[open] {
+      border-color: var(--line-gold);
+    }
+
+    details.faq-item summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 18px 22px;
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    details.faq-item summary::-webkit-details-marker { display: none; }
+
+    details.faq-item summary::after {
+      content: '+';
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: var(--gold);
+      flex-shrink: 0;
+      transition: transform 180ms var(--ease);
+    }
+
+    details.faq-item[open] summary::after { transform: rotate(45deg); }
+
+    .faq-body {
+      padding: 0 22px 20px;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    /* ── Final CTA ─────────────────────────────────────────────────── */
+    .final-cta {
+      padding: 84px 0;
+      text-align: center;
+      background:
+        radial-gradient(ellipse 65% 80% at 50% 50%, rgba(10, 200, 185, 0.08), transparent 70%),
+        var(--bg-alt);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .final-cta h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.7rem, 3vw, 2.5rem);
+      color: var(--gold-hi);
+      text-wrap: balance;
+      margin-bottom: 14px;
+    }
+
+    .final-cta p {
+      max-width: 56ch;
+      margin: 0 auto 28px;
+      color: var(--muted);
+      font-size: 15.5px;
+    }
+
+    .final-cta-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    /* ── Footer ────────────────────────────────────────────────────── */
+    footer {
+      padding: 44px 0 56px;
+      background: var(--bg);
+      color: var(--subtle);
+      font-size: 13px;
+    }
+
+    .footer-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 20px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 22px;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 150ms var(--ease);
+    }
+
+    .footer-links a:hover { color: var(--gold-hi); }
+
+    .footer-legal {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      line-height: 1.55;
+      font-size: 12.5px;
+    }
+
+    /* ── Responsive ────────────────────────────────────────────────── */
+    @media (max-width: 980px) {
+      .hero-inner, .split, .release-grid, .arch-grid {
+        grid-template-columns: 1fr;
+      }
+      .span-7, .span-5, .span-6, .span-4, .span-8 {
+        grid-column: span 12;
+      }
+      .proof-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .hud-timers {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 780px) {
+      .nav-links { display: none; }
+      .topbar-inner { gap: 16px; height: 58px; }
+      .container { padding: 0 20px; }
+      .hero { padding: 52px 0 48px; }
+      section.block { padding: 58px 0; }
+      .btn { min-height: 44px; }
+    }
+
+    @media (max-width: 480px) {
+      .proof-strip { grid-template-columns: 1fr; gap: 18px; }
+      .hero-meta-grid { grid-template-columns: 1fr; }
+      .hero-panel { padding: 20px; }
+      .bento-card, .release-card, .panel { padding: 22px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div class="brand">HOWTOLOL <span>BY XIVIOT</span></div>
-      <div class="pill" id="ver-pill">Windows · Tauri + Rust</div>
-    </header>
+  <!-- Shared Brand SVG Defs -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#inicio" aria-label="HowToLoL">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true">
+          <defs>
+            <linearGradient id="htl-nav-g" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f4ebd7"/>
+              <stop offset="48%" stop-color="#c8aa6e"/>
+              <stop offset="100%" stop-color="#7c602e"/>
+            </linearGradient>
+            <linearGradient id="htl-nav-c" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#0d2038"/>
+              <stop offset="100%" stop-color="#040a14"/>
+            </linearGradient>
+            <radialGradient id="htl-nav-w" cx="50%" cy="50%" r="42%">
+              <stop offset="0%" stop-color="#0ac8b9" stop-opacity="0.42"/>
+              <stop offset="65%" stop-color="#045666" stop-opacity="0.12"/>
+              <stop offset="100%" stop-color="#040a14" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="htl-nav-tl" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#b0fff6"/>
+              <stop offset="100%" stop-color="#3ee8da"/>
+            </linearGradient>
+            <linearGradient id="htl-nav-br" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#078c9c"/>
+              <stop offset="100%" stop-color="#045666"/>
+            </linearGradient>
+            <linearGradient id="htl-nav-cr" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#e2fffa" stop-opacity="0.92"/>
+              <stop offset="100%" stop-color="#3ee8da" stop-opacity="0.35"/>
+            </linearGradient>
+          </defs>
+          <polygon points="32,2 58,17 58,47 32,62 6,47 6,17" fill="#030811"/>
+          <polygon points="32,4.2 56,18 56,46 32,59.8 8,46 8,18" fill="#7c602e"/>
+          <polygon points="32,4.2 8,18 12.6,20.8 32,9.6" fill="#f4ebd7"/>
+          <polygon points="32,4.2 56,18 51.4,20.8 32,9.6" fill="#c8aa6e"/>
+          <polygon points="56,18 56,46 51.4,43.2 51.4,20.8" fill="#7c602e"/>
+          <polygon points="56,46 32,59.8 32,54.4 51.4,43.2" fill="#4d3917"/>
+          <polygon points="32,59.8 8,46 12.6,43.2 32,54.4" fill="#7c602e"/>
+          <polygon points="8,46 8,18 12.6,20.8 12.6,43.2" fill="#ab8a4a"/>
+          <polygon points="32,9.6 51.4,20.8 51.4,43.2 32,54.4 12.6,43.2 12.6,20.8" fill="url(#htl-nav-c)"/>
+          <polygon points="32,9.6 51.4,20.8 51.4,43.2 32,54.4 12.6,43.2 12.6,20.8" fill="url(#htl-nav-w)"/>
+          <polygon points="32,12 49.3,22 49.3,42 32,52 14.7,42 14.7,22" fill="none" stroke="#0ac8b9" stroke-width="1" stroke-opacity="0.45"/>
+          <polygon points="32,13.4 33.9,15.5 32,17.6 30.1,15.5" fill="#f4ebd7"/>
+          <polygon points="32,50.6 33.9,48.5 32,46.4 30.1,48.5" fill="#7c602e"/>
+          <polygon points="21.5,28.8 42.5,28.8 42.5,35.2 21.5,35.2" fill="url(#htl-nav-g)"/>
+          <polygon points="17,22.8 23.2,19.2 23.2,44.8 17,41.2" fill="url(#htl-nav-g)"/>
+          <polygon points="17,22.8 20.1,21 20.1,43 17,41.2" fill="#f4ebd7" fill-opacity="0.28"/>
+          <polygon points="47,22.8 40.8,19.2 40.8,44.8 47,41.2" fill="url(#htl-nav-g)"/>
+          <polygon points="47,22.8 43.9,21 43.9,43 47,41.2" fill="#4d3917" fill-opacity="0.28"/>
+          <polygon points="32,18.6 40.4,32 32,45.4 23.6,32" fill="#030811"/>
+          <polygon points="32,20.2 32,32 25.1,32" fill="url(#htl-nav-tl)"/>
+          <polygon points="32,20.2 38.9,32 32,32" fill="#0ac8b9"/>
+          <polygon points="25.1,32 32,32 32,43.8" fill="#078c9c"/>
+          <polygon points="32,32 38.9,32 32,43.8" fill="url(#htl-nav-br)"/>
+          <polygon points="32,26.2 35.4,32 32,37.8 28.6,32" fill="url(#htl-nav-cr)"/>
+        </svg>
+        HowToLoL
+      </a>
 
+      <nav class="nav-links" aria-label="Navegación principal">
+        <a href="#funciones">Funciones</a>
+        <a href="#overlay">Overlay</a>
+        <a href="#ajustes">Ajustes</a>
+        <a href="#novedades">Novedades</a>
+        <a href="#arquitectura">Arquitectura</a>
+      </nav>
+
+      <a class="btn btn-primary btn-compact" data-dl-link href="https://github.com/xivitoo/howtolol/releases/latest" target="_blank" rel="noopener">
+        Descargar
+      </a>
+    </div>
+  </header>
+
+  <main id="inicio">
+    <!-- ── Hero ────────────────────────────────────────────────────── -->
     <section class="hero">
-      <div class="tag">Cero Overwolf · Cero anuncios · Código abierto</div>
-      <h1>Tu asistente de League of Legends sin lastre en segundo plano.</h1>
-      <p class="lead">
-        Motor híbrido que combina estadística real de alto elo (Maestro+) con análisis situacional en vivo.
-        Construido de forma nativa en Rust y Tauri: se abre cuando juegas y desaparece al cerrar la ventana.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" id="dl-btn" href="https://github.com/xivitoo/howtolol/releases/latest" target="_blank" rel="noopener">
-          Descargar para Windows (.exe)
+      <img class="hero-media" src="./assets/hero-hextech.jpg" alt="" aria-hidden="true" referrerpolicy="no-referrer" />
+      <div class="hero-scrim" aria-hidden="true"></div>
+
+      <div class="container">
+        <div class="hero-inner">
+          <div>
+            <div class="meta-line">
+              <span>Windows 10/11</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>Español e English</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>Licencia MIT</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>Cero Overwolf</span>
+            </div>
+
+            <h1>Tu asistente de League of Legends sin lastre en segundo plano.</h1>
+
+            <p class="hero-lead">
+              Motor híbrido que combina estadística real de alto elo (Maestro+) con análisis situacional en vivo.
+              Construido de forma nativa en Rust, Tauri 2 y React: se abre cuando juegas, no instala servicios residentes y desaparece al cerrar la ventana.
+            </p>
+
+            <div class="hero-actions">
+              <a class="btn btn-primary" id="hero-dl-btn" data-dl-link href="https://github.com/xivitoo/howtolol/releases/latest" target="_blank" rel="noopener">
+                Descargar para Windows (.exe)
+              </a>
+              <a class="btn btn-secondary" id="hero-portable-btn" data-portable-link href="https://github.com/xivitoo/howtolol/releases/latest" target="_blank" rel="noopener">
+                Versión portable (.zip)
+              </a>
+              <a class="btn btn-ghost" href="https://github.com/xivitoo/howtolol" target="_blank" rel="noopener">
+                GitHub
+              </a>
+            </div>
+
+            <div class="release-inline" id="hero-release-meta">
+              <strong id="hero-version">v1.4.2</strong>
+              <span aria-hidden="true">·</span>
+              <span id="hero-release-detail">Consultando la última versión en GitHub…</span>
+            </div>
+          </div>
+
+          <aside class="hero-panel" aria-label="Resumen de la última versión">
+            <div class="hero-panel-head">
+              <div>
+                <div class="hero-panel-title">Última versión estable</div>
+                <div class="hero-panel-sub">Actualización directa desde GitHub Releases</div>
+              </div>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+                <defs>
+                  <linearGradient id="htl-card-g" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f4ebd7"/>
+                    <stop offset="48%" stop-color="#c8aa6e"/>
+                    <stop offset="100%" stop-color="#7c602e"/>
+                  </linearGradient>
+                  <linearGradient id="htl-card-c" x1="50%" y1="0%" x2="50%" y2="100%">
+                    <stop offset="0%" stop-color="#0d2038"/>
+                    <stop offset="100%" stop-color="#040a14"/>
+                  </linearGradient>
+                  <linearGradient id="htl-card-tl" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#b0fff6"/>
+                    <stop offset="100%" stop-color="#3ee8da"/>
+                  </linearGradient>
+                  <linearGradient id="htl-card-br" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#078c9c"/>
+                    <stop offset="100%" stop-color="#045666"/>
+                  </linearGradient>
+                </defs>
+                <polygon points="32,2 58,17 58,47 32,62 6,47 6,17" fill="#030811"/>
+                <polygon points="32,4.2 56,18 56,46 32,59.8 8,46 8,18" fill="#7c602e"/>
+                <polygon points="32,4.2 8,18 12.6,20.8 32,9.6" fill="#f4ebd7"/>
+                <polygon points="32,4.2 56,18 51.4,20.8 32,9.6" fill="#c8aa6e"/>
+                <polygon points="56,18 56,46 51.4,43.2 51.4,20.8" fill="#7c602e"/>
+                <polygon points="56,46 32,59.8 32,54.4 51.4,43.2" fill="#4d3917"/>
+                <polygon points="32,59.8 8,46 12.6,43.2 32,54.4" fill="#7c602e"/>
+                <polygon points="8,46 8,18 12.6,20.8 12.6,43.2" fill="#ab8a4a"/>
+                <polygon points="32,9.6 51.4,20.8 51.4,43.2 32,54.4 12.6,43.2 12.6,20.8" fill="url(#htl-card-c)"/>
+                <polygon points="32,12 49.3,22 49.3,42 32,52 14.7,42 14.7,22" fill="none" stroke="#0ac8b9" stroke-width="1" stroke-opacity="0.45"/>
+                <polygon points="32,13.4 33.9,15.5 32,17.6 30.1,15.5" fill="#f4ebd7"/>
+                <polygon points="32,50.6 33.9,48.5 32,46.4 30.1,48.5" fill="#7c602e"/>
+                <polygon points="21.5,28.8 42.5,28.8 42.5,35.2 21.5,35.2" fill="url(#htl-card-g)"/>
+                <polygon points="17,22.8 23.2,19.2 23.2,44.8 17,41.2" fill="url(#htl-card-g)"/>
+                <polygon points="47,22.8 40.8,19.2 40.8,44.8 47,41.2" fill="url(#htl-card-g)"/>
+                <polygon points="32,18.6 40.4,32 32,45.4 23.6,32" fill="#030811"/>
+                <polygon points="32,20.2 32,32 25.1,32" fill="url(#htl-card-tl)"/>
+                <polygon points="32,20.2 38.9,32 32,32" fill="#0ac8b9"/>
+                <polygon points="25.1,32 32,32 32,43.8" fill="#078c9c"/>
+                <polygon points="32,32 38.9,32 32,43.8" fill="url(#htl-card-br)"/>
+                <polygon points="32,26.2 35.4,32 32,37.8 28.6,32" fill="#e2fffa" fill-opacity="0.82"/>
+              </svg>
+            </div>
+
+            <div class="hero-version-big" id="panel-version">v1.4.2</div>
+            <p class="hero-panel-sub" id="panel-date" style="margin-bottom: 18px;">Instalador Windows (NSIS · usuario actual)</p>
+
+            <div class="hero-meta-grid">
+              <div>
+                <div class="mini-stat-label">Instalador (.exe)</div>
+                <div class="mini-stat-val" id="panel-size">Consultar en GitHub</div>
+              </div>
+              <div>
+                <div class="mini-stat-label">Portable (.zip)</div>
+                <div class="mini-stat-val" id="panel-portable-size">Consultar en GitHub</div>
+              </div>
+              <div>
+                <div class="mini-stat-label">Descargas totales</div>
+                <div class="mini-stat-val" id="panel-downloads">—</div>
+              </div>
+              <div>
+                <div class="mini-stat-label">Estrellas</div>
+                <div class="mini-stat-val" id="panel-stars">—</div>
+              </div>
+            </div>
+
+            <div class="hero-panel-links">
+              <a class="text-link" href="#novedades">Ver notas de la versión</a>
+              <a class="text-link" href="https://github.com/xivitoo/howtolol/releases" target="_blank" rel="noopener">Todas las releases</a>
+            </div>
+          </aside>
+        </div>
+
+        <div class="proof-strip">
+          <div>
+            <div class="proof-value">~45–65 MB</div>
+            <div class="proof-label">Consumo típico de memoria RAM frente a 350–700+ MB de apps Overwolf</div>
+          </div>
+          <div>
+            <div class="proof-value">0 anuncios</div>
+            <div class="proof-label">Sin banners, sin vídeos, sin suscripciones VIP ni procesos residentes</div>
+          </div>
+          <div>
+            <div class="proof-value">100 % local</div>
+            <div class="proof-label">Datos, pool e historial guardados en tu equipo por cuenta de Riot</div>
+          </div>
+          <div>
+            <div class="proof-value">ES / EN</div>
+            <div class="proof-label">Interfaz, base de datos de Data Dragon e instalador bilingües</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Capabilities Bento ──────────────────────────────────────── -->
+    <section class="block" id="funciones">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Funcionalidades completas</div>
+            <h2>Todo lo que necesitas antes, durante y después de la partida.</h2>
+          </div>
+          <p class="section-desc">
+            Cada módulo funciona de forma nativa contra las APIs locales del cliente de League of Legends, con soporte completo para Grieta del Invocador y ARAM.
+          </p>
+        </div>
+
+        <div class="bento">
+          <article class="bento-card span-7">
+            <div class="card-index">01 · Selección de Campeones</div>
+            <h3>Draft inteligente y automatización de sala</h3>
+            <p>
+              Detecta automáticamente la cola activa (Solo/Dúo, Flexible, Normales, Clash o ARAM) y evalúa el estado de ambos equipos en tiempo real.
+            </p>
+            <ul class="feature-list">
+              <li><strong>Counter-picks y sinergias:</strong> cruza picks enemigos, tu Champion Pool por rol y tus reglas personalizadas de counters.</li>
+              <li><strong>Balance de composición:</strong> analiza daño físico/mágico, iniciación, control de masas (CC) y línea frontal, alertando si falta un rol clave.</li>
+              <li><strong>Automatización opcional:</strong> acepta cola automáticamente, preselecciona tu pick/ban favorito e importa runas y hechizos respetando <strong>Destello en D o en F</strong>.</li>
+            </ul>
+          </article>
+
+          <article class="bento-card with-art span-5">
+            <img class="card-bg-img" src="./assets/arcane-table.jpg" alt="" aria-hidden="true" referrerpolicy="no-referrer" />
+            <div class="card-scrim" aria-hidden="true"></div>
+            <div class="card-content">
+              <div class="card-index">02 · Partida en Vivo</div>
+              <h3>Builds adaptativas y rango de todo el equipo enemigo</h3>
+              <p>
+                Recalcula tus objetos en mitad de la partida según las compras enemigas, tu oro real y los componentes fuera de ruta que elijas.
+              </p>
+              <ul class="feature-list">
+                <li><strong>Rangos enemigos en partida:</strong> muestra Solo/Dúo y Flexible de los 5 rivales en la vista de partida (manteniendo el widget limpio).</li>
+                <li><strong>Item Sets en tienda:</strong> exporta e inyecta automáticamente la build adaptada en la tienda oficial de LoL.</li>
+                <li><strong>Tarjetas compartibles:</strong> genera imágenes PNG (960×540) con el emblema Hextech listas para Discord.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="bento-card span-4">
+            <div class="card-index">03 · Theorycrafting</div>
+            <h3>Constructor de builds</h3>
+            <p>
+              Simula cualquier enfrentamiento fuera de partida eligiendo campeón, rival y rol (Top, Jungla, Mid, ADC, Support o ARAM).
+            </p>
+            <ul class="feature-list">
+              <li>Orden completo de objetos y alternativas situacionales.</li>
+              <li>Runas principales, secundarias y fragmentos.</li>
+              <li>Prioridad de habilidades nivel a nivel y alertas de peligro.</li>
+            </ul>
+          </article>
+
+          <article class="bento-card span-4">
+            <div class="card-index">04 · Historial y Aprendizaje</div>
+            <h3>Tus partidas refinan el motor</h3>
+            <p>
+              Sincroniza tus partidas recientes del cliente y registra cada encuentro jugado con HowToLoL abierto.
+            </p>
+            <ul class="feature-list">
+              <li>Winrate, KDA, CS/min, daño/min, visión y estilo de juego.</li>
+              <li>Desglose de 10 jugadores y curva de oro minuto a minuto.</li>
+              <li>Prioriza campeones e ítems con los que mejor rindes.</li>
+            </ul>
+          </article>
+
+          <article class="bento-card span-4">
+            <div class="card-index">05 · Base de Datos Offline</div>
+            <h3>Enciclopedia sin conexión</h3>
+            <p>
+              Descarga una vez los datos e iconos de Riot Data Dragon y Meraki para consultarlos al instante incluso sin internet.
+            </p>
+            <ul class="feature-list">
+              <li>Estadísticas base y escalado por nivel de cada campeón.</li>
+              <li>Pasivas, habilidades Q/W/E/R y mejores/peores matchups.</li>
+              <li>Meta de alto elo (Maestro+) actualizado cada 24 horas.</li>
+            </ul>
+          </article>
+
+          <article class="bento-card span-12">
+            <div class="card-index">06 · Privacidad y Multi-Cuenta</div>
+            <h3>Separación automática por cuenta de Riot y cambio de idioma instantáneo</h3>
+            <p>
+              Todos los ajustes, champion pools, picks/bans preferidos, reglas de counters e historiales se guardan exclusivamente en tu equipo dentro de archivos locales separados por cada cuenta con la que inicies sesión. Puedes alternar entre <strong>Español</strong> e <strong>English</strong> en cualquier momento desde Ajustes → General sin reiniciar la aplicación, y la base de datos oficial del juego se actualiza sola en cuanto sale un nuevo parche.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Overlay Spotlight ───────────────────────────────────────── -->
+    <section class="block alt" id="overlay">
+      <div class="container">
+        <div class="split">
+          <div>
+            <div class="section-kicker">Overlay en partida</div>
+            <h2 style="font-family: var(--font-display); font-size: clamp(1.6rem, 2.8vw, 2.25rem); color: var(--gold-hi); line-height: 1.18; margin-bottom: 16px; text-wrap: balance;">
+              Un HUD ligero con temporizadores exactos y cero distracciones.
+            </h2>
+            <p style="color: var(--muted); font-size: 15px; margin-bottom: 18px;">
+              Aparece automáticamente al entrar en partida (requiere modo <strong>Sin bordes</strong> o <strong>Ventana</strong>) y se oculta al volver al cliente. Comparte solo los datos ya calculados para no duplicar memoria.
+            </p>
+            <ul class="feature-list" style="margin-bottom: 18px;">
+              <li><strong>Siguiente compra y oro:</strong> avisa visualmente y con sonido opcional en cuanto puedes permitirte el siguiente objeto o componente.</li>
+              <li><strong>Rival de línea y hechizos:</strong> cronometra Flash/TP/Ignite enemigos con un clic, calculando reducción por <strong>Botas Jonias (+10)</strong>, <strong>Teleportar Desatado (10:00)</strong> y <strong>Perspicacia Cósmica (+18)</strong>.</li>
+              <li><strong>Control inmediato:</strong> atajo global <code style="font-family: var(--font-mono); color: var(--gold-hi);">Ctrl + Shift + H</code>, opacidad del 40 % al 100 % y escala ajustable del 60 % al 140 %.</li>
+            </ul>
+
+            <table class="timer-table" aria-label="Tiempos de objetivos neutrales">
+              <thead>
+                <tr>
+                  <th>Objetivo</th>
+                  <th>Primera aparición</th>
+                  <th>Reaparición</th>
+                  <th>Aviso previo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Dragón Elemental / Anciano</td>
+                  <td class="mono">5:00</td>
+                  <td class="mono">5:00 / 6:00</td>
+                  <td class="mono">30 s antes</td>
+                </tr>
+                <tr>
+                  <td>Larvas del Vacío</td>
+                  <td class="mono">6:30</td>
+                  <td class="mono">—</td>
+                  <td class="mono">30 s antes</td>
+                </tr>
+                <tr>
+                  <td>Heraldo de la Grieta</td>
+                  <td class="mono">15:00</td>
+                  <td class="mono">—</td>
+                  <td class="mono">30 s antes</td>
+                </tr>
+                <tr>
+                  <td>Barón Nashor</td>
+                  <td class="mono">20:00</td>
+                  <td class="mono">6:00</td>
+                  <td class="mono">30 s antes</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="hud-preview" aria-label="Vista ilustrativa del widget dentro de partida">
+            <div class="hud-caption">
+              <span>Esquema ilustrativo del widget</span>
+              <span>Ctrl + Shift + H</span>
+            </div>
+            <div class="hud-bar">
+              <div class="hud-row">
+                <div>
+                  <div class="hud-label">Siguiente compra</div>
+                  <div class="hud-next">Filo Infinito · pico principal</div>
+                  <div class="hud-gold">Oro disponible · listo para volver a base</div>
+                </div>
+                <div style="text-align: right;">
+                  <div class="hud-label">Siguiente nivel</div>
+                  <div class="hud-skill">Q</div>
+                </div>
+              </div>
+
+              <div class="hud-timers">
+                <div class="timer-cell">
+                  <div class="timer-name">Dragón</div>
+                  <div class="timer-clock">05:00</div>
+                  <div class="timer-sub">Alma + aviso 30 s</div>
+                </div>
+                <div class="timer-cell">
+                  <div class="timer-name">Larvas</div>
+                  <div class="timer-clock">06:30</div>
+                  <div class="timer-sub">Vacío</div>
+                </div>
+                <div class="timer-cell">
+                  <div class="timer-name">Heraldo</div>
+                  <div class="timer-clock">15:00</div>
+                  <div class="timer-sub">Grieta</div>
+                </div>
+                <div class="timer-cell">
+                  <div class="timer-name">Barón</div>
+                  <div class="timer-clock">20:00</div>
+                  <div class="timer-sub">6:00 resp.</div>
+                </div>
+              </div>
+
+              <div class="hud-row" style="padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted);">
+                <span>Hechizos del rival · clic para cronometrar</span>
+                <span style="font-family: var(--font-mono); color: var(--gold-hi);">Escala 60–140 %</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Comparison & Settings Tabs ──────────────────────────────── -->
+    <section class="block" id="ajustes">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Transparencia y control</div>
+            <h2>Comparativa y guía completa de ajustes</h2>
+          </div>
+          <p class="section-desc">
+            Todos los valores por defecto corresponden directamente al código fuente de HowToLoL y pueden modificarse desde la pestaña Ajustes.
+          </p>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Tablas de comparativa y ajustes">
+          <button class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-compare" id="tab-compare" data-tab="compare">Vs. Overwolf / Electron</button>
+          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-general" id="tab-general" data-tab="general">General y automatización</button>
+          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-overlay" id="tab-overlay" data-tab="overlay">Widget / Overlay</button>
+          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-pool" id="tab-pool" data-tab="pool">Pool y counters</button>
+        </div>
+
+        <div class="tab-panel active" id="panel-compare" role="tabpanel" aria-labelledby="tab-compare">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Característica</th>
+                  <th>HowToLoL (Tauri 2 + Rust)</th>
+                  <th>Apps sobre Overwolf / Electron</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Requiere Overwolf instalado</td>
+                  <td class="yes">No (instalador independiente)</td>
+                  <td class="no">Sí</td>
+                </tr>
+                <tr>
+                  <td>Consumo típico de RAM</td>
+                  <td class="yes def">~45–65 MB</td>
+                  <td class="no def">350–700+ MB</td>
+                </tr>
+                <tr>
+                  <td>Procesos residentes al cerrar</td>
+                  <td class="yes">Ninguno</td>
+                  <td class="no">Servicios ocultos en segundo plano</td>
+                </tr>
+                <tr>
+                  <td>Publicidad o suscripción VIP</td>
+                  <td class="yes">Cero anuncios, gratis y MIT</td>
+                  <td class="no">Banners, vídeo o muro de pago</td>
+                </tr>
+                <tr>
+                  <td>Consulta sin conexión (Offline)</td>
+                  <td class="yes">Completa (campeones, ítems y builds)</td>
+                  <td class="no">Limitada o no disponible</td>
+                </tr>
+                <tr>
+                  <td>Aprendizaje y datos por cuenta</td>
+                  <td class="yes">100 % local en tu equipo</td>
+                  <td class="no">Telemetría en la nube</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="panel-general" role="tabpanel" aria-labelledby="tab-general">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ajuste</th>
+                  <th>Por defecto</th>
+                  <th>Descripción</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Idioma</td><td class="def">ES / EN</td><td>Cambia la interfaz y la base de datos local sin reiniciar</td></tr>
+                <tr><td>Carpeta de League of Legends</td><td class="def">Automática</td><td>Ruta manual si tienes varias instalaciones del juego</td></tr>
+                <tr><td>Siempre visible (Always on Top)</td><td class="def">Desactivado</td><td>Mantiene la ventana principal por encima de otras ventanas</td></tr>
+                <tr><td>Destello en D</td><td class="def">Activado</td><td>Coloca Destello en <code>D</code> (o en <code>F</code> si se desactiva) al importar hechizos</td></tr>
+                <tr><td>Abrir Draft automáticamente</td><td class="def">Activado</td><td>Cambia a la pestaña de Selección al entrar en sala</td></tr>
+                <tr><td>Abrir Partida automáticamente</td><td class="def">Activado</td><td>Cambia a la vista en vivo al empezar la pantalla de carga</td></tr>
+                <tr><td>Importar runas automáticamente</td><td class="def">Desactivado</td><td>Crea y selecciona la página de runas recomendada al fijar campeón</td></tr>
+                <tr><td>Importar hechizos automáticamente</td><td class="def">Desactivado</td><td>Equipa los hechizos recomendados durante selección</td></tr>
+                <tr><td>Aceptar cola automáticamente</td><td class="def">Desactivado</td><td>Acepta la partida encontrada automáticamente</td></tr>
+                <tr><td>Preseleccionar pick / ban</td><td class="def">Desactivado</td><td>Marca tu campeón preferido o ban configurado para tu rol</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="panel-overlay" role="tabpanel" aria-labelledby="tab-overlay">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ajuste</th>
+                  <th>Por defecto</th>
+                  <th>Descripción</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Mostrar el widget en partida</td><td class="def">Activado</td><td>Activa o desactiva el overlay flotante dentro del juego</td></tr>
+                <tr><td>Sonidos de aviso</td><td class="def">Activado</td><td>Avisa cuando tienes oro suficiente o va a salir un objetivo (30 s antes)</td></tr>
+                <tr><td>Opacidad</td><td class="def">92 %</td><td>Transparencia configurable entre 40 % y 100 %</td></tr>
+                <tr><td>Tamaño (escala)</td><td class="def">100 %</td><td>Escala entre 60 % y 140 %, ajustable también desde el propio widget</td></tr>
+                <tr><td>Atajo mostrar / ocultar</td><td class="def">Ctrl + Shift + H</td><td>Combinación global de teclado instantánea</td></tr>
+                <tr><td>Vista previa y posición</td><td class="def">Automática</td><td>Muestra el HUD en el escritorio para recolocarlo antes de jugar</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="panel-pool" role="tabpanel" aria-labelledby="tab-pool">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Opción</th>
+                  <th>Alcance</th>
+                  <th>Cómo influye en el motor</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Champion Pool por rol</td><td class="def">5 roles</td><td>Define los campeones que juegas en Top, Jungla, Mid, ADC y Support para priorizarlos en las recomendaciones del draft</td></tr>
+                <tr><td>Picks y bans preferidos</td><td class="def">Por posición</td><td>Asigna un campeón favorito y un ban predeterminado para la preselección automática</td></tr>
+                <tr><td>Counters personalizados</td><td class="def">Por rival</td><td>Añade tus propias respuestas contra campeones concretos para sobrescribir la lista curada</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Live GitHub Releases ────────────────────────────────────── -->
+    <section class="block alt" id="novedades">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Sincronizado con GitHub Releases</div>
+            <h2>Última versión y notas de cambios</h2>
+          </div>
+          <p class="section-desc">
+            Esta sección consulta directamente el repositorio oficial <strong>xivitoo/howtolol</strong> al cargar la página para mostrar siempre la versión más reciente.
+          </p>
+        </div>
+
+        <div class="release-grid">
+          <article class="release-card" id="release-card">
+            <div class="release-top">
+              <div>
+                <h3 class="release-title" id="rel-heading">HowToLoL v1.4.2</h3>
+                <div class="release-meta" id="rel-meta">Cargando detalles y notas desde GitHub…</div>
+              </div>
+              <a class="btn btn-primary btn-compact" id="rel-dl-btn" data-dl-link href="https://github.com/xivitoo/howtolol/releases/latest" target="_blank" rel="noopener">
+                Descargar instalador
+              </a>
+            </div>
+            <div class="release-notes" id="rel-notes">
+              <p>Las futuras versiones publicadas en GitHub Releases se descargan automáticamente tanto aquí como desde el actualizador integrado de la aplicación.</p>
+            </div>
+            <div class="assets-row" id="rel-assets"></div>
+          </article>
+
+          <aside class="history-list" aria-label="Versiones recientes">
+            <h3>Historial reciente</h3>
+            <div id="rel-history">
+              <div style="font-size: 13px; color: var(--muted); padding: 8px 4px;">Consultando lanzamientos recientes en GitHub…</div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Architecture & Install ──────────────────────────────────── -->
+    <section class="block" id="arquitectura">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Instalación y código fuente</div>
+            <h2>Listo para jugar en un minuto o compilar desde cero.</h2>
+          </div>
+          <p class="section-desc">
+            Stack abierto y limpio: Tauri 2 · Rust 1.90+ · React 19 · TypeScript · Vite 8 · Vitest.
+          </p>
+        </div>
+
+        <div class="arch-grid">
+          <div class="panel">
+            <h3>Instalación rápida (Windows 10/11)</h3>
+            <p>Instalador NSIS en modo usuario: no exige permisos de administrador ni instala software adicional.</p>
+            <ol class="steps">
+              <li>Descarga el instalador <strong>.exe</strong> (con actualizaciones automáticas) o el paquete <strong>portable (.zip)</strong> desde los botones superiores o GitHub Releases.</li>
+              <li>En el instalador ejecuta el asistente (<strong>Español</strong> o <strong>Inglés</strong>). En la versión portable, descomprime la carpeta en una ubicación con permisos de escritura (no en <em>Archivos de programa</em>).</li>
+              <li>Abre <strong>HowToLoL</strong>: si hay un parche nuevo de LoL, actualizará la base de datos local automáticamente.</li>
+              <li>En los ajustes de vídeo de League of Legends, elige <strong>Sin bordes (Borderless)</strong> para ver el overlay encima de la partida.</li>
+            </ol>
+
+            <div class="code-head">
+              <span>Desarrollo local (Node 20+ y Rust 1.90+)</span>
+              <button type="button" class="copy-btn" id="copy-dev-btn">Copiar comandos</button>
+            </div>
+            <pre class="tree" id="dev-cmds">npm install
+npm run fetch-data
+npm run tauri dev
+npm run typecheck
+npm test
+npm run tauri build</pre>
+          </div>
+
+          <div class="panel">
+            <h3>Estructura del repositorio</h3>
+            <p>Lógica pura de dominio desacoplada de la interfaz y backend nativo ligero en Rust.</p>
+            <pre class="tree"><span class="dir">HowToLoL/</span>
+├── <span class="dir">src/</span>          <span class="dim">Frontend React 19 + TypeScript</span>
+│   ├── app/      <span class="dim">Arranque, ventana principal y overlay</span>
+│   ├── core/     <span class="dim">Motor puro: builds, runas, counters, LCU</span>
+│   ├── features/ <span class="dim">Draft, LiveGame, Widget, History, Builds</span>
+│   ├── platform/ <span class="dim">Adaptadores IPC hacia Tauri y storage</span>
+│   └── lang/     <span class="dim">Diccionarios es.json y en.json</span>
+├── <span class="dir">src-tauri/</span>    <span class="dim">Backend nativo Rust (Tauri 2)</span>
+│   └── src/
+│       ├── commands/ <span class="dim">IPC, descargas paralelas y archivos</span>
+│       ├── lcu/      <span class="dim">TLS local y eventos del cliente Riot</span>
+│       └── window/   <span class="dim">HUD transparente y seguimiento Win32</span>
+├── <span class="dir">scripts/</span>      <span class="dim">Actualización Data Dragon y meta alto elo</span>
+├── <span class="dir">docs/</span>         <span class="dim">Esta página de presentación (GitHub Pages)</span>
+└── <span class="dir">test/</span>         <span class="dim">Suite unitaria con Vitest</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── FAQ ─────────────────────────────────────────────────────── -->
+    <section class="block alt" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Preguntas frecuentes</div>
+            <h2>Seguridad, privacidad y compatibilidad</h2>
+          </div>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>¿Es seguro usar HowToLoL con Riot Vanguard?</summary>
+            <div class="faq-body">
+              Sí. HowToLoL se comunica únicamente con las APIs locales oficiales del cliente de League of Legends (LCU y Live Client Data API). No modifica archivos del juego, no inyecta código en el proceso de la partida y el código fuente está abierto bajo licencia MIT para cualquier auditoría.
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>¿Cómo se actualiza la aplicación?</summary>
+            <div class="faq-body">
+              El instalador NSIS integra el actualizador nativo de Tauri firmado con clave pública, conectado a <code>releases/latest/download/latest.json</code> en GitHub. En la <strong>versión portable (.zip)</strong> (marcada con <code>portable.txt</code>) los avisos de actualización se desactivan automáticamente para no sobrescribir tu carpeta portátil; basta con reemplazar los archivos al bajar un nuevo <code>.zip</code> conservando tu carpeta <code>data/</code>.
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>¿Necesito internet para consultar campeones, objetos o builds?</summary>
+            <div class="faq-body">
+              No. Tras la primera sincronización con Riot Data Dragon, todos los campeones, habilidades, objetos, runas e iconos quedan guardados en tu equipo para consultas instantáneas incluso sin conexión.
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>¿Por qué no aparece el overlay encima del juego?</summary>
+            <div class="faq-body">
+              En los ajustes de vídeo de League of Legends selecciona <strong>Sin bordes (Borderless)</strong> o <strong>Ventana</strong>. En pantalla completa exclusiva Windows no permite superponer ventanas externas. También puedes comprobar el atajo global <code>Ctrl + Shift + H</code>.
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>¿En qué sistemas operativos está disponible?</summary>
+            <div class="faq-body">
+              Actualmente el instalador oficial se distribuye para <strong>Windows 10 y Windows 11</strong> (con WebView2 integrado), aprovechando el seguimiento nativo Win32 para el overlay transparente.
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Final CTA ───────────────────────────────────────────────── -->
+    <section class="final-cta">
+      <div class="container">
+        <h2>Juega con información real y sin robarle recursos a tu PC.</h2>
+        <p>Descarga la última versión publicada en GitHub, ábrela cuando quieras jugar y ciérrala sin dejar ni un proceso corriendo.</p>
+        <div class="final-cta-actions">
+          <a class="btn btn-primary" data-dl-link href="https://github.com/xivitoo/howtolol/releases/latest" target="_blank" rel="noopener">
+            Descargar para Windows (.exe)
+          </a>
+          <a class="btn btn-secondary" data-portable-link href="https://github.com/xivitoo/howtolol/releases/latest" target="_blank" rel="noopener">
+            Versión portable (.zip)
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/xivitoo/howtolol/issues" target="_blank" rel="noopener">
+            Reportar un problema o idea
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-top">
+        <a class="brand" href="#inicio" style="font-size: 13.5px;">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true">
+            <defs>
+              <linearGradient id="htl-ft-g" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f4ebd7"/>
+                <stop offset="48%" stop-color="#c8aa6e"/>
+                <stop offset="100%" stop-color="#7c602e"/>
+              </linearGradient>
+              <linearGradient id="htl-ft-c" x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stop-color="#0d2038"/>
+                <stop offset="100%" stop-color="#040a14"/>
+              </linearGradient>
+              <radialGradient id="htl-ft-w" cx="50%" cy="50%" r="42%">
+                <stop offset="0%" stop-color="#0ac8b9" stop-opacity="0.42"/>
+                <stop offset="65%" stop-color="#045666" stop-opacity="0.12"/>
+                <stop offset="100%" stop-color="#040a14" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="htl-ft-tl" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#b0fff6"/>
+                <stop offset="100%" stop-color="#3ee8da"/>
+              </linearGradient>
+              <linearGradient id="htl-ft-br" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#078c9c"/>
+                <stop offset="100%" stop-color="#045666"/>
+              </linearGradient>
+              <linearGradient id="htl-ft-cr" x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stop-color="#e2fffa" stop-opacity="0.92"/>
+                <stop offset="100%" stop-color="#3ee8da" stop-opacity="0.35"/>
+              </linearGradient>
+            </defs>
+            <polygon points="32,2 58,17 58,47 32,62 6,47 6,17" fill="#030811"/>
+            <polygon points="32,4.2 56,18 56,46 32,59.8 8,46 8,18" fill="#7c602e"/>
+            <polygon points="32,4.2 8,18 12.6,20.8 32,9.6" fill="#f4ebd7"/>
+            <polygon points="32,4.2 56,18 51.4,20.8 32,9.6" fill="#c8aa6e"/>
+            <polygon points="56,18 56,46 51.4,43.2 51.4,20.8" fill="#7c602e"/>
+            <polygon points="56,46 32,59.8 32,54.4 51.4,43.2" fill="#4d3917"/>
+            <polygon points="32,59.8 8,46 12.6,43.2 32,54.4" fill="#7c602e"/>
+            <polygon points="8,46 8,18 12.6,20.8 12.6,43.2" fill="#ab8a4a"/>
+            <polygon points="32,9.6 51.4,20.8 51.4,43.2 32,54.4 12.6,43.2 12.6,20.8" fill="url(#htl-ft-c)"/>
+            <polygon points="32,9.6 51.4,20.8 51.4,43.2 32,54.4 12.6,43.2 12.6,20.8" fill="url(#htl-ft-w)"/>
+            <polygon points="32,12 49.3,22 49.3,42 32,52 14.7,42 14.7,22" fill="none" stroke="#0ac8b9" stroke-width="1" stroke-opacity="0.45"/>
+            <polygon points="32,13.4 33.9,15.5 32,17.6 30.1,15.5" fill="#f4ebd7"/>
+            <polygon points="32,50.6 33.9,48.5 32,46.4 30.1,48.5" fill="#7c602e"/>
+            <polygon points="21.5,28.8 42.5,28.8 42.5,35.2 21.5,35.2" fill="url(#htl-ft-g)"/>
+            <polygon points="17,22.8 23.2,19.2 23.2,44.8 17,41.2" fill="url(#htl-ft-g)"/>
+            <polygon points="17,22.8 20.1,21 20.1,43 17,41.2" fill="#f4ebd7" fill-opacity="0.28"/>
+            <polygon points="47,22.8 40.8,19.2 40.8,44.8 47,41.2" fill="url(#htl-ft-g)"/>
+            <polygon points="47,22.8 43.9,21 43.9,43 47,41.2" fill="#4d3917" fill-opacity="0.28"/>
+            <polygon points="32,18.6 40.4,32 32,45.4 23.6,32" fill="#030811"/>
+            <polygon points="32,20.2 32,32 25.1,32" fill="url(#htl-ft-tl)"/>
+            <polygon points="32,20.2 38.9,32 32,32" fill="#0ac8b9"/>
+            <polygon points="25.1,32 32,32 32,43.8" fill="#078c9c"/>
+            <polygon points="32,32 38.9,32 32,43.8" fill="url(#htl-ft-br)"/>
+            <polygon points="32,26.2 35.4,32 32,37.8 28.6,32" fill="url(#htl-ft-cr)"/>
+          </svg>
+          HowToLoL · by XivIoT
         </a>
-        <a class="btn btn-ghost" href="https://github.com/xivitoo/howtolol" target="_blank" rel="noopener">
-          Ver código en GitHub
-        </a>
-      </div>
-    </section>
 
-    <section class="grid">
-      <div class="card">
-        <h3>Sin procesos residentes</h3>
-        <p>No instala Overwolf, no deja servicios ocultos arrancando con Windows ni inyecta publicidad.</p>
+        <div class="footer-links">
+          <a href="https://github.com/xivitoo/howtolol" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/xivitoo/howtolol/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/xivitoo/howtolol/issues" target="_blank" rel="noopener">Issues</a>
+          <a href="https://github.com/xivitoo/howtolol/blob/main/LICENSE" target="_blank" rel="noopener">Licencia MIT</a>
+        </div>
       </div>
-      <div class="card">
-        <h3>Grieta del Invocador y ARAM</h3>
-        <p>Runas y hechizos automáticos en selección, orden de compra adaptable al oro y tarjetas PNG listas para Discord.</p>
-      </div>
-      <div class="card">
-        <h3>Overlay ligero con temporizadores</h3>
-        <p>Widget discreto con cronómetro de hechizos enemigos, aparición de objetivos y próxima compra.</p>
-      </div>
-    </section>
 
-    <section>
-      <h2 style="font-size: 20px; margin-bottom: 6px;">HowToLoL frente a apps tradicionales</h2>
-      <p style="color: var(--muted); font-size: 14px;">Diseñado para no robar FPS ni memoria mientras estás en partida.</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Característica</th>
-            <th>HowToLoL (Tauri)</th>
-            <th>Apps sobre Overwolf / Electron</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Requiere Overwolf instalado</td>
-            <td class="yes">No (instalador independiente)</td>
-            <td class="no">Sí</td>
-          </tr>
-          <tr>
-            <td>Consumo típico de RAM</td>
-            <td class="yes">~45–65 MB</td>
-            <td class="no">350–700+ MB</td>
-          </tr>
-          <tr>
-            <td>Anuncios o suscripción VIP</td>
-            <td class="yes">Cero anuncios, gratis</td>
-            <td class="no">Banners y vídeo</td>
-          </tr>
-          <tr>
-            <td>Aprendizaje local por cuenta</td>
-            <td class="yes">100% local en tu equipo</td>
-            <td class="no">Telemetría en la nube</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <footer>
-      <div>BY XIVIOT · HowToLoL no está avalado por Riot Games.</div>
-      <div>Riot Games y League of Legends son marcas registradas de Riot Games, Inc.</div>
-    </footer>
-  </div>
+      <div class="footer-legal">
+        <span>© 2026 XivIoT · HowToLoL no está avalado por Riot Games.</span>
+        <span>Riot Games y League of Legends son marcas registradas de Riot Games, Inc.</span>
+      </div>
+    </div>
+  </footer>
 
   <script>
-    fetch('https://api.github.com/repos/xivitoo/howtolol/releases/latest')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((rel) => {
-        if (!rel || !rel.tag_name) return;
-        document.getElementById('ver-pill').textContent = `Windows · ${rel.tag_name}`;
-        const exe = (rel.assets || []).find((a) => a.name.endsWith('.exe'));
-        if (exe && exe.browser_download_url) {
-          const btn = document.getElementById('dl-btn');
-          btn.href = exe.browser_download_url;
-          btn.textContent = `Descargar ${rel.tag_name} (.exe)`;
+    (function () {
+      const REPO = 'xivitoo/howtolol';
+      const FALLBACK_VERSION = 'v1.4.2';
+
+      // Interactive Tabs
+      const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
+      const tabPanels = Array.from(document.querySelectorAll('.tab-panel'));
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          tabBtns.forEach((b) => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+          tabPanels.forEach((p) => p.classList.toggle('active', p.id === `panel-${target}`));
+        });
+      });
+
+      // Copy local dev commands
+      const copyBtn = document.getElementById('copy-dev-btn');
+      const devCmds = document.getElementById('dev-cmds');
+      if (copyBtn && devCmds) {
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(devCmds.textContent.trim());
+            const prev = copyBtn.textContent;
+            copyBtn.textContent = 'Copiado';
+            setTimeout(() => { copyBtn.textContent = prev; }, 1800);
+          } catch {
+            copyBtn.textContent = 'Selecciona y copia';
+          }
+        });
+      }
+
+      // Formatting helpers
+      const fmtDate = (iso) => {
+        if (!iso) return '';
+        try {
+          return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
+        } catch {
+          return iso.slice(0, 10);
         }
-      })
-      .catch(() => {});
+      };
+
+      const fmtSize = (bytes) => {
+        if (!bytes || bytes <= 0) return '—';
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      };
+
+      const fmtCount = (n) => {
+        if (typeof n !== 'number' || !Number.isFinite(n)) return '—';
+        return new Intl.NumberFormat('es-ES').format(n);
+      };
+
+      const findInstaller = (release) => {
+        const assets = Array.isArray(release && release.assets) ? release.assets : [];
+        return (
+          assets.find((a) => /setup.*\.exe$/i.test(a.name)) ||
+          assets.find((a) => /\.exe$/i.test(a.name)) ||
+          assets.find((a) => /\.msi$/i.test(a.name)) ||
+          null
+        );
+      };
+
+      const findPortable = (release) => {
+        const assets = Array.isArray(release && release.assets) ? release.assets : [];
+        return assets.find((a) => /portable.*\.zip$/i.test(a.name)) || assets.find((a) => /\.zip$/i.test(a.name)) || null;
+      };
+
+      // Safe Markdown -> DOM renderer (zero innerHTML injection)
+      function appendInline(parent, text) {
+        const tokenRe = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+        let last = 0;
+        let match;
+        while ((match = tokenRe.exec(text)) !== null) {
+          if (match.index > last) parent.appendChild(document.createTextNode(text.slice(last, match.index)));
+          const tok = match[0];
+          if (tok.startsWith('**') && tok.endsWith('**')) {
+            const strong = document.createElement('strong');
+            strong.textContent = tok.slice(2, -2);
+            parent.appendChild(strong);
+          } else if (tok.startsWith('`') && tok.endsWith('`')) {
+            const code = document.createElement('code');
+            code.textContent = tok.slice(1, -1);
+            parent.appendChild(code);
+          }
+          last = match.index + tok.length;
+        }
+        if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+      }
+
+      function renderReleaseNotes(container, body) {
+        container.textContent = '';
+        const text = (body || '').replace(/\r\n/g, '\n').trim();
+        if (!text) {
+          const p = document.createElement('p');
+          p.textContent = 'Sin notas adicionales para esta versión. Consulta el detalle completo en GitHub Releases.';
+          container.appendChild(p);
+          return;
+        }
+        let ul = null;
+        for (const rawLine of text.split('\n')) {
+          const line = rawLine.trim();
+          if (!line) { ul = null; continue; }
+          if (/^#{1,4}\s+/.test(line)) {
+            ul = null;
+            const h4 = document.createElement('h4');
+            appendInline(h4, line.replace(/^#{1,4}\s+/, ''));
+            container.appendChild(h4);
+          } else if (/^[-*]\s+/.test(line)) {
+            if (!ul) {
+              ul = document.createElement('ul');
+              container.appendChild(ul);
+            }
+            const li = document.createElement('li');
+            appendInline(li, line.replace(/^[-*]\s+/, ''));
+            ul.appendChild(li);
+          } else {
+            ul = null;
+            const p = document.createElement('p');
+            appendInline(p, line);
+            container.appendChild(p);
+          }
+        }
+      }
+
+      function applyReleaseToHero(release) {
+        const tag = release.tag_name || FALLBACK_VERSION;
+        const exe = findInstaller(release);
+        const portable = findPortable(release);
+        const dlUrl = (exe && exe.browser_download_url) || release.html_url || `https://github.com/${REPO}/releases/latest`;
+        const portableUrl = (portable && portable.browser_download_url) || release.html_url || `https://github.com/${REPO}/releases/latest`;
+        const dateText = fmtDate(release.published_at);
+        const totalDl = (release.assets || []).reduce((sum, a) => sum + (a.download_count || 0), 0);
+
+        document.querySelectorAll('[data-dl-link]').forEach((el) => {
+          el.setAttribute('href', dlUrl);
+        });
+        document.querySelectorAll('[data-portable-link]').forEach((el) => {
+          el.setAttribute('href', portableUrl);
+        });
+
+        const heroBtn = document.getElementById('hero-dl-btn');
+        if (heroBtn) heroBtn.textContent = `Descargar ${tag} (.exe)`;
+
+        const portableBtn = document.getElementById('hero-portable-btn');
+        if (portableBtn) {
+          portableBtn.textContent = portable ? `Portable ${tag} (.zip)` : 'Versión portable (.zip)';
+        }
+
+        const heroVer = document.getElementById('hero-version');
+        if (heroVer) heroVer.textContent = tag;
+
+        const heroDetail = document.getElementById('hero-release-detail');
+        if (heroDetail) {
+          const parts = [];
+          if (dateText) parts.push(`Publicada el ${dateText}`);
+          if (exe && exe.size) parts.push(`.exe ${fmtSize(exe.size)}`);
+          if (portable && portable.size) parts.push(`.zip ${fmtSize(portable.size)}`);
+          if (totalDl > 0) parts.push(`${fmtCount(totalDl)} descargas`);
+          heroDetail.textContent = parts.length ? parts.join(' · ') : 'Disponible en GitHub Releases';
+        }
+
+        const panelVer = document.getElementById('panel-version');
+        if (panelVer) panelVer.textContent = tag;
+
+        const panelDate = document.getElementById('panel-date');
+        if (panelDate && dateText) panelDate.textContent = `Publicada el ${dateText} · Windows NSIS / Portable`;
+
+        const panelSize = document.getElementById('panel-size');
+        if (panelSize) panelSize.textContent = exe && exe.size ? fmtSize(exe.size) : 'Ver release';
+
+        const panelPortableSize = document.getElementById('panel-portable-size');
+        if (panelPortableSize) panelPortableSize.textContent = portable && portable.size ? fmtSize(portable.size) : 'Próxima release';
+
+        const panelDl = document.getElementById('panel-downloads');
+        if (panelDl) panelDl.textContent = totalDl > 0 ? fmtCount(totalDl) : '—';
+      }
+
+      function showReleaseInCard(release) {
+        const tag = release.tag_name || FALLBACK_VERSION;
+        const exe = findInstaller(release);
+        const dateText = fmtDate(release.published_at);
+        const heading = document.getElementById('rel-heading');
+        const meta = document.getElementById('rel-meta');
+        const btn = document.getElementById('rel-dl-btn');
+        const notes = document.getElementById('rel-notes');
+        const assetsWrap = document.getElementById('rel-assets');
+
+        if (heading) heading.textContent = release.name && release.name !== tag ? `${release.name} (${tag})` : `HowToLoL ${tag}`;
+        if (meta) {
+          const bits = [];
+          if (dateText) bits.push(`Publicada el ${dateText}`);
+          if (release.prerelease) bits.push('Pre-release');
+          const count = (release.assets || []).reduce((s, a) => s + (a.download_count || 0), 0);
+          if (count > 0) bits.push(`${fmtCount(count)} descargas`);
+          meta.textContent = bits.join(' · ') || 'GitHub Releases';
+        }
+        if (btn) {
+          btn.setAttribute('href', (exe && exe.browser_download_url) || release.html_url);
+          btn.textContent = exe ? `Descargar ${tag} (${fmtSize(exe.size)})` : `Ver ${tag} en GitHub`;
+        }
+        if (notes) renderReleaseNotes(notes, release.body);
+
+        if (assetsWrap) {
+          assetsWrap.textContent = '';
+          const visible = (release.assets || []).filter((a) => !/\.sig$|^latest\.json$/i.test(a.name));
+          visible.slice(0, 4).forEach((asset) => {
+            const a = document.createElement('a');
+            a.className = 'btn btn-ghost btn-compact';
+            a.href = asset.browser_download_url;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.textContent = `${asset.name} (${fmtSize(asset.size)})`;
+            assetsWrap.appendChild(a);
+          });
+          const gh = document.createElement('a');
+          gh.className = 'btn btn-ghost btn-compact';
+          gh.href = release.html_url || `https://github.com/${REPO}/releases`;
+          gh.target = '_blank';
+          gh.rel = 'noopener';
+          gh.textContent = 'Abrir en GitHub';
+          assetsWrap.appendChild(gh);
+        }
+      }
+
+      async function loadGitHubData() {
+        const headers = { Accept: 'application/vnd.github+json' };
+
+        // Repository metadata (stars)
+        fetch(`https://api.github.com/repos/${REPO}`, { headers })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((repo) => {
+            const starsEl = document.getElementById('panel-stars');
+            if (starsEl && repo && typeof repo.stargazers_count === 'number') {
+              starsEl.textContent = fmtCount(repo.stargazers_count);
+            }
+          })
+          .catch(() => {});
+
+        // Releases list (handles latest + recent history cleanly)
+        try {
+          const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=6`, { headers });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const list = await res.json();
+          const valid = Array.isArray(list) ? list.filter((r) => r && !r.draft) : [];
+          if (!valid.length) throw new Error('No releases');
+
+          const latest = valid.find((r) => !r.prerelease) || valid[0];
+          applyReleaseToHero(latest);
+          showReleaseInCard(latest);
+
+          const histEl = document.getElementById('rel-history');
+          if (histEl) {
+            histEl.textContent = '';
+            valid.forEach((rel) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = `rel-item${rel.tag_name === latest.tag_name ? ' active' : ''}`;
+              const tagSpan = document.createElement('span');
+              tagSpan.className = 'rel-item-tag';
+              tagSpan.textContent = rel.tag_name || 'Release';
+              const dateSpan = document.createElement('span');
+              dateSpan.className = 'rel-item-date';
+              dateSpan.textContent = fmtDate(rel.published_at);
+              btn.appendChild(tagSpan);
+              btn.appendChild(dateSpan);
+              btn.addEventListener('click', () => {
+                histEl.querySelectorAll('.rel-item').forEach((el) => el.classList.remove('active'));
+                btn.classList.add('active');
+                showReleaseInCard(rel);
+              });
+              histEl.appendChild(btn);
+            });
+          }
+        } catch {
+          // Graceful fallback: try reading version directly from main branch package.json
+          try {
+            const pkgRes = await fetch(`https://raw.githubusercontent.com/${REPO}/main/package.json`);
+            if (pkgRes.ok) {
+              const pkg = await pkgRes.json();
+              if (pkg && pkg.version) {
+                const tag = `v${pkg.version}`;
+                applyReleaseToHero({ tag_name: tag, html_url: `https://github.com/${REPO}/releases/latest`, assets: [] });
+                const h = document.getElementById('rel-heading');
+                if (h) h.textContent = `HowToLoL ${tag}`;
+              }
+            }
+          } catch {
+            // Keep static fallback safely
+          }
+          const detail = document.getElementById('hero-release-detail');
+          if (detail) detail.textContent = 'Disponible en GitHub Releases';
+          const meta = document.getElementById('rel-meta');
+          if (meta) meta.textContent = 'Visita GitHub Releases para consultar las notas completas y descargas.';
+          const histEl = document.getElementById('rel-history');
+          if (histEl) {
+            histEl.textContent = '';
+            const a = document.createElement('a');
+            a.className = 'text-link';
+            a.href = `https://github.com/${REPO}/releases`;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.textContent = 'Abrir historial en GitHub Releases';
+            histEl.appendChild(a);
+          }
+        }
+      }
+
+      loadGitHubData();
+    })();
   </script>
 </body>
 </html>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="htl-g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f4ebd7"/>
+      <stop offset="48%" stop-color="#c8aa6e"/>
+      <stop offset="100%" stop-color="#7c602e"/>
+    </linearGradient>
+    <linearGradient id="htl-c" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#0d2038"/>
+      <stop offset="100%" stop-color="#040a14"/>
+    </linearGradient>
+    <radialGradient id="htl-w" cx="50%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#0ac8b9" stop-opacity="0.42"/>
+      <stop offset="65%" stop-color="#045666" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#040a14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="htl-tl" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b0fff6"/>
+      <stop offset="100%" stop-color="#3ee8da"/>
+    </linearGradient>
+    <linearGradient id="htl-br" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#078c9c"/>
+      <stop offset="100%" stop-color="#045666"/>
+    </linearGradient>
+    <linearGradient id="htl-cr" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#e2fffa" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#3ee8da" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+  <polygon points="32,2 58,17 58,47 32,62 6,47 6,17" fill="#030811"/>
+  <polygon points="32,4.2 56,18 56,46 32,59.8 8,46 8,18" fill="#7c602e"/>
+  <polygon points="32,4.2 8,18 12.6,20.8 32,9.6" fill="#f4ebd7"/>
+  <polygon points="32,4.2 56,18 51.4,20.8 32,9.6" fill="#c8aa6e"/>
+  <polygon points="56,18 56,46 51.4,43.2 51.4,20.8" fill="#7c602e"/>
+  <polygon points="56,46 32,59.8 32,54.4 51.4,43.2" fill="#4d3917"/>
+  <polygon points="32,59.8 8,46 12.6,43.2 32,54.4" fill="#7c602e"/>
+  <polygon points="8,46 8,18 12.6,20.8 12.6,43.2" fill="#ab8a4a"/>
+  <polygon points="32,9.6 51.4,20.8 51.4,43.2 32,54.4 12.6,43.2 12.6,20.8" fill="url(#htl-c)"/>
+  <polygon points="32,9.6 51.4,20.8 51.4,43.2 32,54.4 12.6,43.2 12.6,20.8" fill="url(#htl-w)"/>
+  <polygon points="32,12 49.3,22 49.3,42 32,52 14.7,42 14.7,22" fill="none" stroke="#0ac8b9" stroke-width="1" stroke-opacity="0.45"/>
+  <polygon points="32,13.4 33.9,15.5 32,17.6 30.1,15.5" fill="#f4ebd7"/>
+  <polygon points="32,50.6 33.9,48.5 32,46.4 30.1,48.5" fill="#7c602e"/>
+  <polygon points="21.5,28.8 42.5,28.8 42.5,35.2 21.5,35.2" fill="url(#htl-g)"/>
+  <polygon points="17,22.8 23.2,19.2 23.2,44.8 17,41.2" fill="url(#htl-g)"/>
+  <polygon points="17,22.8 20.1,21 20.1,43 17,41.2" fill="#f4ebd7" fill-opacity="0.28"/>
+  <polygon points="47,22.8 40.8,19.2 40.8,44.8 47,41.2" fill="url(#htl-g)"/>
+  <polygon points="47,22.8 43.9,21 43.9,43 47,41.2" fill="#4d3917" fill-opacity="0.28"/>
+  <polygon points="32,18.6 40.4,32 32,45.4 23.6,32" fill="#030811"/>
+  <polygon points="32,20.2 32,32 25.1,32" fill="url(#htl-tl)"/>
+  <polygon points="32,20.2 38.9,32 32,32" fill="#0ac8b9"/>
+  <polygon points="25.1,32 32,32 32,43.8" fill="#078c9c"/>
+  <polygon points="32,32 38.9,32 32,43.8" fill="url(#htl-br)"/>
+  <polygon points="32,26.2 35.4,32 32,37.8 28.6,32" fill="url(#htl-cr)"/>
+</svg>

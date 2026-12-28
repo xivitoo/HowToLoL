@@ -1,5 +1,6 @@
 // Generates crisp 960x540 PNG share cards for builds and finished matches using native HTML5 Canvas
 // (CSP-safe, zero external dependencies) and copies them to the clipboard with file fallback.
+import { LOGO_SVG_DATA_URI } from '../ui/logoSvg.ts';
 
 export interface ShareCardIcon {
   url: string;
@@ -107,7 +108,13 @@ function drawIconBox(
   ctx.restore();
 }
 
-function drawCardFrame(ctx: CanvasRenderingContext2D, width: number, height: number, accent = '#c8aa6e') {
+function drawCardFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  accent = '#c8aa6e',
+  logoImg: HTMLImageElement | null = null,
+) {
   const grad = ctx.createLinearGradient(0, 0, width, height);
   grad.addColorStop(0, '#07111e');
   grad.addColorStop(1, '#040911');
@@ -122,11 +129,17 @@ function drawCardFrame(ctx: CanvasRenderingContext2D, width: number, height: num
   ctx.fillStyle = accent;
   ctx.fillRect(14, 14, width - 28, 4);
 
-  // Minimalist BY XIVIOT signature footer
+  // Minimalist BY XIVIOT signature footer with unified Hextech emblem
+  const footerText = 'HOWTOLOL  ·  BY XIVIOT';
   ctx.fillStyle = '#7b8a9b';
   ctx.font = '600 13px system-ui, -apple-system, Segoe UI, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('HOWTOLOL  ·  BY XIVIOT', width - 34, height - 28);
+  ctx.fillText(footerText, width - 34, height - 28);
+  if (logoImg) {
+    const logoSize = 20;
+    const textW = ctx.measureText(footerText).width;
+    ctx.drawImage(logoImg, width - 34 - textW - 8 - logoSize, height - 43, logoSize, logoSize);
+  }
   ctx.textAlign = 'left';
 }
 
@@ -190,9 +203,12 @@ export async function shareBuildCard(input: BuildShareCardInput): Promise<'copie
   ];
   const uniqueUrls = [...new Set(urls.filter(Boolean))];
   const loaded = new Map<string, HTMLImageElement | null>();
-  await Promise.all(uniqueUrls.map(async (u) => { loaded.set(u, await loadImage(u)); }));
+  const [logoImg] = await Promise.all([
+    loadImage(LOGO_SVG_DATA_URI),
+    ...uniqueUrls.map(async (u) => { loaded.set(u, await loadImage(u)); }),
+  ]);
 
-  drawCardFrame(ctx, W, H, '#c8aa6e');
+  drawCardFrame(ctx, W, H, '#c8aa6e', logoImg);
 
   // Header: Champion + optional Opponent
   drawIconBox(ctx, loaded.get(input.championIcon) ?? null, 36, 38, 84, '#c8aa6e', false);
@@ -306,10 +322,13 @@ export async function shareMatchCard(input: MatchShareCardInput): Promise<'copie
 
   const urls = [input.championIcon, input.opponentIcon || '', ...input.items].filter(Boolean);
   const loaded = new Map<string, HTMLImageElement | null>();
-  await Promise.all([...new Set(urls)].map(async (u) => { loaded.set(u, await loadImage(u)); }));
+  const [logoImg] = await Promise.all([
+    loadImage(LOGO_SVG_DATA_URI),
+    ...[...new Set(urls)].map(async (u) => { loaded.set(u, await loadImage(u)); }),
+  ]);
 
   const accent = input.win ? '#0ac8b9' : '#d9534f';
-  drawCardFrame(ctx, W, H, accent);
+  drawCardFrame(ctx, W, H, accent, logoImg);
 
   // Result Banner
   drawBadge(

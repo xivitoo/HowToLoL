@@ -11,6 +11,8 @@ pub struct DevOptions {
     live: bool,
     /// The roster file's JSON text.
     roster: Option<String>,
+    /// True when portable.txt sits beside the executable (portable .zip build).
+    portable: bool,
 }
 
 #[tauri::command]
@@ -20,5 +22,9 @@ pub fn dev_options() -> Result<DevOptions> {
         Some(file) => Some(std::fs::read_to_string(file)?),
         None => None,
     };
-    Ok(DevOptions { live, roster })
+    let portable = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|dir| dir.join("portable.txt").is_file()))
+        .unwrap_or(false);
+    Ok(DevOptions { live, roster, portable })
 }

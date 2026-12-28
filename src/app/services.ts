@@ -40,6 +40,6 @@ export function createServices(dev: DevOptions): ServiceRegistry {
   r.add(ChampSelectService, new ChampSelectService(client));
   const live = r.add(LiveGameService, new LiveGameService(database, client, history, { live: dev.live, roster: dev.roster ? JSON.parse(dev.roster) : null }));
   r.add(OverlayService, new OverlayService(settings, live, builds, database));
-  r.add(AppUpdateService, new AppUpdateService(new UpdaterAdapter(), isPackaged()));
+  r.add(AppUpdateService, new AppUpdateService(new UpdaterAdapter(), isPackaged(), dev.portable));
   return r;
 }

@@ -179,9 +179,36 @@ jobs:
           releaseDraft: false
           prerelease: false
 
+      - name: Build and upload portable ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$ver"
+          $stage = "portable-stage"
+          $zip = "HowToLoL-$tag-portable.zip"
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stage, $zip
+          New-Item -ItemType Directory -Force -Path "$stage\database" | Out-Null
+          Copy-Item "src-tauri\target\release\HowToLoL.exe" "$stage\HowToLoL.exe" -Force
+          if (Test-Path "resources\data") {
+            Copy-Item "resources\data\*" "$stage\database\" -Recurse -Force
+          }
+          "HowToLoL Portable Mode`nEste archivo activa el modo portable y desactiva el actualizador automatico NSIS.`nDescomprime la carpeta en una ubicacion con permisos de escritura (no en Archivos de programa)." | Set-Content -Path "$stage\portable.txt" -Encoding UTF8
+          Compress-Archive -Path "$stage\*" -DestinationPath $zip -CompressionLevel Optimal -Force
+          gh release upload $tag $zip --clobber
+          Write-Output "PORTABLE_ZIP=$zip" >> $env:GITHUB_ENV
+
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
         with:
           name: HowToLoL-Windows-Setup
           path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: warn
+
+      - name: Upload Portable ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HowToLoL-Windows-Portable
+          path: HowToLoL-*-portable.zip
           if-no-files-found: warn

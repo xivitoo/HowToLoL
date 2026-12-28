@@ -5,7 +5,7 @@ import type { RawJson } from '../core/shared/json.ts';
 import type { LcuStatus } from '../core/lcu/types.ts';
 
 export interface DataFolders { root: string; bundled: string }
-export interface DevOptions { live: boolean; roster: string | null }
+export interface DevOptions { live: boolean; roster: string | null; portable: boolean }
 
 export const commands = {
   dataFolders: () => invoke<DataFolders>('data_folders'),

@@ -9,8 +9,8 @@ export const insideTauri = () => isTauri();
 export const isPackaged = () => !import.meta.env.DEV;
 
 export async function devOptions(): Promise<DevOptions> {
-  if (!insideTauri()) return { live: false, roster: null };
-  try { return await commands.devOptions(); } catch { return { live: false, roster: null }; }
+  if (!insideTauri()) return { live: false, roster: null, portable: false };
+  try { return await commands.devOptions(); } catch { return { live: false, roster: null, portable: false }; }
 }
 
 export async function liveGameData() {

@@ -364,6 +364,7 @@
   "appUpdate.download": "Download",
   "appUpdate.install": "Restart and install",
   "appUpdate.dev": "Development mode — updates disabled.",
+  "appUpdate.portable": "Portable build — automatic updates disabled.",
   "appUpdate.checking": "Checking for updates…",
   "appUpdate.available": "A new version of HowToLoL is available: {version}.",
   "appUpdate.downloading": "Downloading update… {pct}%",
@@ -790,5 +791,8 @@
   "live.opponentSet": "Lane opponent: {enemy}",
   "live.resetOpponent": "Reset to auto",
   "live.adaptedToPurchases": "Build adapted to your purchases",
-  "overlay.partReady": "Component ready"
+  "overlay.partReady": "Component ready",
+  "live.enemyRanks": "Enemy team ranks",
+  "live.enemyRanksHint": "Click an enemy to view details",
+  "live.noRank": "—"
 }

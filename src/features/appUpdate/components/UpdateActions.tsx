@@ -8,6 +8,7 @@ export function useUpdateText(): (u: UpdateState, version: string) => string {
   return (u, version) => {
     switch (u.state) {
       case 'dev': return t('appUpdate.dev');
+      case 'portable': return t('appUpdate.portable');
       case 'checking': return t('appUpdate.checking');
       case 'available': return t('appUpdate.available', { version: u.version });
       case 'downloading': return t('appUpdate.downloading', { pct: u.pct || 0 });
