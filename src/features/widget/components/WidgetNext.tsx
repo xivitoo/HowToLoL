@@ -26,12 +26,19 @@ export function WidgetNext({ payload }: { payload: WidgetPayload }) {
   const missing = payload.missingGold;
   const buy = payload.buyPart;
   const why = payload.why;
+  const momentum = payload.momentum && payload.momentum !== 'even' ? payload.momentum : null;
   return (
     <div className={`w-next ${missing <= 0 ? 'afford' : ''}`}>
       <WidgetItemBadge item={next} />
       <div className="w-next-info">
         <div className="w-next-head">
           <span className="w-next-name">{next.name}</span>
+          {payload.pinned ? <span className="chip teal w-pin-chip">{t('overlay.pinned')}</span> : null}
+          {momentum ? (
+            <span className={`chip ${momentum === 'ahead' ? 'plus' : 'minus'} w-momentum`}>
+              {t(momentum === 'ahead' ? 'live.momentumAhead' : 'live.momentumBehind')}
+            </span>
+          ) : null}
           <span className={`chip ${missing <= 0 ? 'plus' : ''}`}>
             {missing <= 0 ? t('overlay.canAfford') : t('live.missingGold', { n: missing })}
           </span>

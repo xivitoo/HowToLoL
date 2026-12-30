@@ -2,7 +2,7 @@
 // settings carried over from them load unchanged.
 import { DEFAULT_LANGUAGE } from '../data/locales.ts';
 
-export const PROFILE_KEYS = ['pool', 'counterOverrides', 'preferredPicks', 'preferredBans', 'flashOnD'] as const;
+export const PROFILE_KEYS = ['pool', 'counterOverrides', 'preferredPicks', 'preferredBans', 'flashOnD', 'champNotes', 'champFocus'] as const;
 
 export interface OverlaySettings {
   enabled: boolean;
@@ -37,6 +37,10 @@ export interface SettingsData {
   autoPreselectPick: boolean;
   autoPreselectBan: boolean;
   flashOnD: boolean;
+  // Personal OTP notes per champion id.
+  champNotes: Record<string, string>;
+  // Saved favorite build focus per champion id.
+  champFocus: Record<string, 'balanced' | 'offensive' | 'defensive' | 'utility'>;
   overlay: OverlaySettings;
   profilesMigrated?: boolean;
 }
@@ -60,6 +64,8 @@ export const DEFAULTS: SettingsData = {
   autoPreselectPick: false,
   autoPreselectBan: false,
   flashOnD: true,
+  champNotes: {},
+  champFocus: {},
   overlay: {
     enabled: true,
     sounds: true,

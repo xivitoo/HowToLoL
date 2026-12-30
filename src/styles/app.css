@@ -279,3 +279,46 @@ button.card:hover { border-color: var(--line-gold); }
 @media (max-width: 520px) {
   .duel-row { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* Build focus selector, team alerts, OTP notes, matchup brief, pin buttons & takeaways */
+.build-controls-row, .live-focus-row {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+}
+.focus-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.focus-bar.compact .tab { padding: 5px 11px; font-size: 12px; }
+.focus-tabs { display: inline-flex; flex-wrap: wrap; }
+.focus-suggest { cursor: pointer; font: inherit; transition: border-color 140ms var(--ease), background 140ms var(--ease); }
+.focus-suggest:hover { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 18%, transparent); }
+
+.team-alerts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+
+.champ-note { display: grid; gap: 6px; }
+.champ-note-row { display: flex; align-items: center; gap: 8px; }
+.champ-note-input {
+  flex: 1; min-width: 0; padding: 7px 10px; font-size: 13px;
+  border-radius: var(--radius); border: 1px solid var(--line);
+  background: var(--surface-recessed); color: var(--text);
+}
+.champ-note-input:focus { outline: none; border-color: var(--line-gold-hi); }
+
+.matchup-brief { display: grid; gap: 6px; padding: 12px 14px; }
+.matchup-brief-list {
+  margin: 0; padding-left: 18px; display: grid; gap: 4px;
+  font-size: 13px; line-height: 1.4; color: var(--text);
+}
+
+.next-pin-actions { display: flex; align-items: center; gap: 6px; }
+.btn.xs { padding: 2px 8px; font-size: 11px; min-height: 0; }
+.sit-item-btn {
+  border: 1px solid var(--line); background: var(--surface-recessed); color: inherit; font: inherit;
+  cursor: pointer; transition: border-color 140ms var(--ease), background 140ms var(--ease);
+}
+.sit-item-btn:hover { border-color: var(--line-gold); background: var(--surface-hover-tint); }
+.sit-item-btn.pinned { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 12%, transparent); }
+
+.takeaways {
+  display: grid; gap: 8px; margin: 10px 0 12px; padding: 10px 12px;
+  border-radius: var(--radius); border: 1px solid var(--line-gold);
+  background: var(--surface-recessed);
+}
+

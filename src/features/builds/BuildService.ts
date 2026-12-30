@@ -47,7 +47,31 @@ export class BuildService {
   team(query: TeamQuery): TeamNotes { return teamNotes(this.db, query); }
   runes(query: RuneGuideQuery): RuneGuide { return runeGuide(this.db, query); }
 
+  savedFocus(championId: string | null | undefined) {
+    return (championId && this.settings.value.champFocus?.[championId]) || 'balanced';
+  }
+
+  setSavedFocus(championId: string, focus: 'balanced' | 'offensive' | 'defensive' | 'utility') {
+    const next = { ...(this.settings.value.champFocus || {}) };
+    if (focus === 'balanced') delete next[championId];
+    else next[championId] = focus;
+    this.settings.set({ champFocus: next });
+  }
+
+  champNote(championId: string | null | undefined) {
+    return (championId && this.settings.value.champNotes?.[championId]) || '';
+  }
+
+  setChampNote(championId: string, note: string) {
+    const trimmed = note.trim();
+    const next = { ...(this.settings.value.champNotes || {}) };
+    if (!trimmed) delete next[championId];
+    else next[championId] = trimmed;
+    this.settings.set({ champNotes: next });
+  }
+
   async build(req: BuildRequest): Promise<Build> {
-    return recommendBuild(this.db, { ...req, history: this.history.learnFrom() });
+    const focus = req.focus ?? this.savedFocus(req.championId);
+    return recommendBuild(this.db, { ...req, focus, history: this.history.learnFrom() });
   }
 }

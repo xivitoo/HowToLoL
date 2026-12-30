@@ -24,11 +24,11 @@ export function LiveView({ unsupported }: { unsupported: boolean }) {
   const t = useT();
   const live = useService(LiveGameService);
   const nav = useService(Navigator);
-  const { game, demo, oppOverride } = useStore(live.store);
+  const { game, demo, oppOverride, focusOverride, pinnedItemId } = useStore(live.store);
   const client = useStore(useService(ClientService).store);
   const { profile } = useStore(useService(AccountService).store);
   const [ui, setUi] = useViewState('live.ui', { tab: 'now', focus: null as string | null, sort: 'role' });
-  const shown = useLiveMatch(game, ui.tab === 'charts', oppOverride);
+  const shown = useLiveMatch(game, ui.tab === 'charts', oppOverride, focusOverride, pinnedItemId);
 
   if (!shown) {
     const loading = client.phase === 'InProgress' && !unsupported && !demo && !!(client.roster && client.roster.length);
@@ -38,7 +38,19 @@ export function LiveView({ unsupported }: { unsupported: boolean }) {
   const { game: g, data } = shown;
   const setOpponent = (key: string | null) => live.setOpponent(key);
   const tab = {
-    now: <NowTab game={g} data={data} oppOverride={oppOverride} onOpponent={() => data.opp && setUi({ ...ui, tab: 'enemies', focus: data.opp.name })} onSelectEnemy={(focus) => setUi({ ...ui, tab: 'enemies', focus })} onSetOpponent={setOpponent} />,
+    now: (
+      <NowTab
+        game={g}
+        data={data}
+        oppOverride={oppOverride}
+        pinnedItemId={pinnedItemId}
+        onOpponent={() => data.opp && setUi({ ...ui, tab: 'enemies', focus: data.opp.name })}
+        onSelectEnemy={(focus) => setUi({ ...ui, tab: 'enemies', focus })}
+        onSetOpponent={setOpponent}
+        onSetFocus={(focus) => live.setFocus(focus)}
+        onSetPinned={(id) => live.setPinnedItem(id)}
+      />
+    ),
     enemies: <EnemiesTab game={g} data={data} focus={ui.focus} oppOverride={oppOverride} onFocus={(focus) => setUi({ ...ui, focus })} onSetOpponent={setOpponent} />,
     teams: <TeamsTab game={g} data={data} sort={ui.sort} onSort={(sort) => setUi({ ...ui, sort })} onSetOpponent={setOpponent} />,
     charts: <ChartsTab game={g} />,

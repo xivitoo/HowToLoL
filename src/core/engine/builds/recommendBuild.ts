@@ -1,7 +1,7 @@
 // Item build recommendation. Items are scored from their parsed stats against the
-// champion's class weights and from what their passives do, blended with real high-elo
-// patch statistics (when available), and adjusted for the enemy laner, enemy team threats,
-// personal history, and live purchases.
+// champion's class weights (modulated by the chosen BuildFocus) and from what their passives do,
+// blended with real high-elo patch statistics (when available), and adjusted for the enemy laner,
+// enemy team threats, personal history, and live purchases.
 import type { Champion, Db, Item, MetaItemStat, MetaRoleBuild } from '../../data/types.ts';
 import type { TextKey } from '../../shared/json.ts';
 import { recommendLoadout } from '../loadout/recommendLoadout.ts';
@@ -9,8 +9,9 @@ import { itemLessons } from '../history/learning.ts';
 import { applyEnemyItems, threatWeights } from '../live/enemyItems.ts';
 import { enemyDefence } from '../live/enemyProfile.ts';
 import { nextPurchase, purchaseOrder } from '../live/purchases.ts';
-import type { Build, BuildClass, BuildRequest, ItemStyle, Threats } from '../types.ts';
+import type { Build, BuildClass, BuildFocus, BuildRequest, ItemStyle, Threats } from '../types.ts';
 import { classOf } from './classOf.ts';
+import { applyFocusWeights, focusEffectBonus, normalizeFocus, suggestBuildFocus } from './focus.ts';
 import { effectScore } from './itemEffects.ts';
 import { itemStyle } from './itemStyle.ts';
 import {
@@ -28,7 +29,7 @@ import {
 } from './itemScoring.ts';
 import { pickBoots, pickStarters } from './starters.ts';
 import { synergy, synergyScore } from './synergy.ts';
-import { analyzeThreats, threatLines } from './threats.ts';
+import { analyzeTeamAlerts, analyzeThreats, threatLines } from './threats.ts';
 
 export const ARAM_EXCLUDED_ITEMS = new Set(["Guardian's Horn", "Guardian's Orb", "Guardian's Hammer", "Guardian's Blade", 'Hullbreaker', 'Vigilant Wardstone']);
 const SNOWBALL_ID = 32;
@@ -62,6 +63,7 @@ function scoreItems(
   req: BuildRequest,
   metaRole: MetaRoleBuild | null,
   isAram: boolean,
+  focus: BuildFocus,
 ): Scored[] {
   const lessons = itemLessons(req.history || null, { championId: req.championId, enemyId: req.enemyId || null, enemyIds: req.enemyIds || [] });
   const metaById = new Map<number, { stat: MetaItemStat; order: number }>();
@@ -69,18 +71,23 @@ function scoreItems(
     metaRole.coreItems.forEach((stat, idx) => { metaById.set(stat.id, { stat, order: idx }); });
   }
   const absentFloor = metaRole && metaRole.coreItems.length ? META_ITEM_ABSENT : null;
+  const activeWeights = applyFocusWeights(WEIGHTS[cls], focus);
+  const sitFocusBoost = focus === 'defensive' ? 1.25 : focus === 'utility' ? 1.15 : 1;
   return db.items.filter((i) => i.category === 'legendary' && isItemAvailable(i, isAram)).map((item) => {
-    const base = baseScore(item, WEIGHTS[cls], champ);
+    const base = baseScore(item, activeWeights, champ);
     const sit = situational(item, cls, t);
     const lesson = lessons[item.id];
     const learned = lesson && Math.abs(lesson.bonus) >= 0.1
       ? [{ key: lesson.bonus > 0 ? 'build.historyWin' : 'build.historyLoss', params: { wins: lesson.wins, games: lesson.games } }] : [];
-    const forAllies = cls !== 'enchanter' && (item.features.stats.hsp || item.features.stats.manaRegen) ? 1.5 : 0;
+    const forAllies = cls !== 'enchanter' && focus !== 'utility' && (item.features.stats.hsp || item.features.stats.manaRegen) ? 1.5 : 0;
     const wasted = (WEIGHTS[cls].crit || 0) < 0.5 && 'crit' in item.features.stats ? 1 : 0;
-    const algoOwn = base.score + effectScore(item, cls).score + coreBonus(item, cls) - forAllies - wasted;
+    const algoOwn = base.score + effectScore(item, cls).score + coreBonus(item, cls) + focusEffectBonus(item, focus) - forAllies - wasted;
     const metaEntry = metaById.get(item.id);
     const metaVal = metaRole && metaEntry ? metaItemValue(metaEntry.stat, metaRole.winRate) : null;
-    const own = blendMetaScore(algoOwn, metaVal, absentFloor) + (lesson ? lesson.bonus : 0);
+    // When the player explicitly picks a non-balanced focus, let the focus shift carry slightly more weight vs meta popularity.
+    const own = (focus === 'balanced'
+      ? blendMetaScore(algoOwn, metaVal, absentFloor)
+      : (metaVal !== null ? 0.62 * algoOwn + 0.38 * metaVal : algoOwn)) + (lesson ? lesson.bonus : 0);
     const isMetaCore = Boolean(metaEntry && metaEntry.stat.pickRate >= 0.12 && metaEntry.order < 5);
     return {
       item,
@@ -88,7 +95,7 @@ function scoreItems(
       top: base.top,
       sit,
       learned,
-      sitScore: sit.reduce((s, r) => s + r.v, 0),
+      sitScore: sit.reduce((s, r) => s + r.v, 0) * sitFocusBoost,
       isMetaCore,
       metaOrder: metaEntry ? metaEntry.order : 99,
     };
@@ -146,11 +153,13 @@ export function recommendBuild(db: Db, req: BuildRequest): Build {
   const weights = threatWeights(effectiveDb, req.enemyStats || null, req.enemyItems || null);
   const t = threatsOf(effectiveDb, req, laner, weights);
   const owned = new Set((req.ownedItems || []).filter((id) => effectiveDb.itemById[id] && effectiveDb.itemById[id].category === 'legendary'));
+  const myHasGrievous = (req.ownedItems || []).some((id) => !!effectiveDb.itemById[id]?.features.flags.grievous);
   const inMatch = Boolean(t.live || Object.keys(req.enemyLevels || {}).length > 0);
   const metaRole = getMetaRoleBuild(effectiveDb, champ.id, role);
+  const focus = normalizeFocus(req.focus);
 
   const style = itemStyle(champ, cls, classRole);
-  const scored = scoreItems(effectiveDb, champ, style, t, req, metaRole, isAram);
+  const scored = scoreItems(effectiveDb, champ, style, t, req, metaRole, isAram, focus);
   const byItem = new Map(scored.map((s) => [s.item, s]));
   const have = scored.filter((s) => owned.has(s.item.id)).map((s) => s.item);
   const start = grow(scored, have, 3, inMatch ? 0.75 : 0.55, style);
@@ -188,6 +197,9 @@ export function recommendBuild(db: Db, req: BuildRequest): Build {
     cls,
     style,
     threats: threatLines(t, weights),
+    teamAlerts: analyzeTeamAlerts(t, myHasGrievous),
+    focus,
+    suggestedFocus: suggestBuildFocus(cls, t, req.momentum ?? null),
     starters: pickStarters(effectiveDb, cls, role, laner, metaRole),
     boots: pickBoots(effectiveDb, bootsClass(cls, style), t, (WEIGHTS[style].as || 0) >= 0.8, metaRole),
     core: core.map((item) => ({ id: item.id, stats: byItem.get(item)?.top || [], owned: owned.has(item.id), reasons: reasonsOf(item) })),

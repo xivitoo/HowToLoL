@@ -7,3 +7,6 @@ export { BuildOrder } from './components/BuildOrder.tsx';
 export { LoadoutPanels } from './components/LoadoutPanels.tsx';
 export { SkillsPanel } from './components/SkillsPanel.tsx';
 export { WatchLine } from './components/WatchLine.tsx';
+export { FocusSelector } from './components/FocusSelector.tsx';
+export { ChampNoteBox } from './components/ChampNoteBox.tsx';
+export { TeamAlertsBar } from './components/TeamAlertsBar.tsx';

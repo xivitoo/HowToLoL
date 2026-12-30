@@ -14,7 +14,10 @@ import { ChampIcon, useChampionPicker, useGameData } from '../../database/index.
 import { BuildService } from '../BuildService.ts';
 import { BuildOrder } from '../components/BuildOrder.tsx';
 import { BuildSections } from '../components/BuildSections.tsx';
+import { ChampNoteBox } from '../components/ChampNoteBox.tsx';
+import { FocusSelector } from '../components/FocusSelector.tsx';
 import { LoadoutPanels } from '../components/LoadoutPanels.tsx';
+import { TeamAlertsBar } from '../components/TeamAlertsBar.tsx';
 import { useExports } from '../hooks/useExports.ts';
 
 export function BuildView() {
@@ -26,13 +29,15 @@ export function BuildView() {
   const pick = useChampionPicker();
   const exports = useExports();
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [focusRev, setFocusRev] = useState(0);
   const me = data.champ(target.championId);
   const enemy = data.champ(target.enemyId);
   const role: BuildMode | null = target.role || (me ? me.positions[0] : null);
   const isAram = role === 'ARAM';
   const enemyIds = [...new Set([...(target.enemyIds || []), ...(enemy ? [enemy.id] : [])])];
-  const query = me ? { championId: me.id, enemyId: enemy ? enemy.id : null, enemyIds, role } : null;
-  const { value: build } = useAsync(() => (query ? service.build(query) : Promise.resolve(null)), [query, connected]);
+  const savedFocus = me ? service.savedFocus(me.id) : 'balanced';
+  const query = me ? { championId: me.id, enemyId: enemy ? enemy.id : null, enemyIds, role, focus: savedFocus } : null;
+  const { value: build } = useAsync(() => (query ? service.build(query) : Promise.resolve(null)), [query, connected, focusRev]);
   const shown = build && query && build.championId === query.championId ? build : null;
 
   const currentPatch = toMajorMinorPatch(data.meta?.version);
@@ -136,6 +141,17 @@ export function BuildView() {
       {!me ? <p className="muted">{t('build.pickChampion')}</p> : null}
       {me && shown ? (
         <>
+          <div className="build-controls-row">
+            <FocusSelector
+              value={shown.focus ?? savedFocus}
+              suggested={shown.suggestedFocus}
+              onChange={(next) => {
+                service.setSavedFocus(me.id, next);
+                setFocusRev((r) => r + 1);
+              }}
+            />
+          </div>
+          <TeamAlertsBar alerts={shown.teamAlerts} />
           {shown.threats.length ? (
             <div className="threats"><span className="muted">{t('build.threats')}</span>{shown.threats.map((x, i) => <span key={i} className="chip minus">{t(x.key, x.params)}</span>)}</div>
           ) : null}
@@ -143,6 +159,9 @@ export function BuildView() {
             <h2>{t('build.order')}</h2>
             <p className="muted small">{t('build.orderHint')}</p>
             <BuildOrder ids={shown.order} names />
+          </div>
+          <div className="panel">
+            <ChampNoteBox championId={me.id} />
           </div>
           <LoadoutPanels build={shown} />
           <BuildSections build={shown} />

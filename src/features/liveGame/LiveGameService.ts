@@ -21,7 +21,13 @@ const HISTORY_DELAY_MS = 15000;
 export interface DevSwitches { live: boolean; roster: RosterEntry[] | null }
 
 export class LiveGameService {
-  readonly store = new Store<{ game: LiveGame | null; demo: boolean; oppOverride: string | null }>({ game: null, demo: false, oppOverride: null });
+  readonly store = new Store<{
+    game: LiveGame | null;
+    demo: boolean;
+    oppOverride: string | null;
+    focusOverride: 'balanced' | 'offensive' | 'defensive' | 'utility' | null;
+    pinnedItemId: number | null;
+  }>({ game: null, demo: false, oppOverride: null, focusOverride: null, pinnedItemId: null });
   private timer: ReturnType<typeof setInterval> | undefined;
   private readonly tracker = new LiveTracker();
   private readonly boots = new BootsTracker();
@@ -71,11 +77,19 @@ export class LiveGameService {
     this.tracker.reset();
     this.boots.reset();
     this.setGame(null);
-    this.store.set({ oppOverride: null });
+    this.store.set({ oppOverride: null, focusOverride: null, pinnedItemId: null });
   }
 
   setOpponent(key: string | null) {
     this.store.set({ oppOverride: key });
+  }
+
+  setFocus(focus: 'balanced' | 'offensive' | 'defensive' | 'utility' | null) {
+    this.store.set({ focusOverride: focus });
+  }
+
+  setPinnedItem(id: number | null) {
+    this.store.set({ pinnedItemId: id });
   }
 
   private demoTime() {

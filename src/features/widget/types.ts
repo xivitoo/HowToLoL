@@ -66,6 +66,8 @@ export interface WidgetPayload {
   nextSkill: WidgetSkillInfo | null;
   opp: WidgetOppInfo | null;
   cosmicRune: { name: string; iconUrl: string | null };
+  pinned?: boolean;
+  momentum?: 'ahead' | 'even' | 'behind';
 }
 
 export interface WidgetState {

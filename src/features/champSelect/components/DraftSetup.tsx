@@ -4,7 +4,7 @@ import type { RuneGuide } from '../../../core/engine/runes.ts';
 import type { Build } from '../../../core/engine/types.ts';
 import type { Draft } from '../../../core/lcu/types.ts';
 import { useT } from '../../../shared/i18n/useT.ts';
-import { LoadoutPanels } from '../../builds/index.ts';
+import { LoadoutPanels, TeamAlertsBar } from '../../builds/index.ts';
 import { ChampIcon, ItemIcon, useGameData } from '../../database/index.ts';
 import { RecordChip } from '../../matchHistory/index.ts';
 import type { DraftModel, Member } from '../draftModel.ts';
@@ -26,6 +26,7 @@ export function DraftSetup({ build, guide, model, me, draft }: Props) {
         <div className="build-strip">{build.starters.map((s) => <ItemIcon key={s.id} id={s.id} size="sm" count={s.count} />)}</div>
       </div>
       <p className="muted small">{t('draft.setupHint', { champion: data.champName(build.championId) })}</p>
+      <TeamAlertsBar alerts={build.teamAlerts} />
       <LoadoutPanels build={build} current={current} parts={['runes', 'spells']} guide={guide} />
     </section>
   );

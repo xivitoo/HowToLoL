@@ -244,3 +244,9 @@ body.overlay-body { display: block; padding: 6px; }
 .widget.ready-part {
   border-color: color-mix(in srgb, var(--teal) 72%, transparent);
 }
+.w-pin-chip, .w-momentum {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  line-height: 1.3;
+}
+

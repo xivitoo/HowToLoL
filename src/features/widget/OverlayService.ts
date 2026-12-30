@@ -138,6 +138,8 @@ function buildWidgetPayload(data: GameData, game: PlayingGame, model: GameBuild)
       name: cosmic?.name || 'Cosmic Insight',
       iconUrl: cosmic ? data.asset(cosmic.icon) : null,
     },
+    pinned: Boolean(model.pinnedItemId && next?.id === model.pinnedItemId),
+    momentum: model.momentum?.state ?? 'even',
   };
 }
 
@@ -209,15 +211,15 @@ export class OverlayService {
 
   private async push() {
     const seq = ++this.pushSeq;
-    const { game, oppOverride } = this.live.store.get();
+    const { game, oppOverride, focusOverride, pinnedItemId } = this.live.store.get();
     const playing = isPlaying(game) && !game.demo && !game.result ? game : null;
     const data = this.database.data;
     let payload: WidgetPayload | null = null;
     if (playing && data) {
-      const key = widgetKey(playing, oppOverride);
+      const key = `${widgetKey(playing, oppOverride)}:${focusOverride || ''}:${pinnedItemId || ''}`;
       if (key !== this.modelKey || !this.model) {
         try {
-          const nextModel = await buildForGame(this.builds, data, playing, oppOverride);
+          const nextModel = await buildForGame(this.builds, data, playing, oppOverride, focusOverride, pinnedItemId);
           if (seq !== this.pushSeq) return;
           const latest = this.live.store.get().game;
           if (!isPlaying(latest) || latest.demo || latest.result) return;

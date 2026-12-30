@@ -7,6 +7,15 @@ export type BuildClass = 'marksman' | 'mage-burst' | 'mage-battle' | 'mage-artil
 
 export type ItemStyle = BuildClass | 'onhit' | 'crit-fighter' | 'ap-attacker' | 'caster-ad';
 
+export type BuildFocus = 'balanced' | 'offensive' | 'defensive' | 'utility';
+export const BUILD_FOCUSES: readonly BuildFocus[] = ['balanced', 'offensive', 'defensive', 'utility'] as const;
+
+export interface TeamAlert {
+  level: 'warn' | 'info' | 'plus';
+  key: string;
+  params?: Record<string, string | number>;
+}
+
 export interface Threats {
   ad: number;
   ap: number;
@@ -86,6 +95,9 @@ export interface Build extends Loadout {
   full: number[];
   order: number[];
   next?: NextPurchase | null;
+  focus?: BuildFocus;
+  suggestedFocus?: { focus: BuildFocus; reason: TextKey } | null;
+  teamAlerts?: TeamAlert[];
   metaUsed?: boolean;
   metaPatch?: string | null;
 }
@@ -114,4 +126,6 @@ export interface BuildRequest {
   gold?: number | null;
   history?: LearningEntry[] | null;
   metaBuilds?: MetaBuilds | null;
+  focus?: BuildFocus | null;
+  momentum?: 'ahead' | 'even' | 'behind' | null;
 }

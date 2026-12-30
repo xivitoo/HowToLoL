@@ -1,10 +1,10 @@
-// The threat profile of the enemy team (shares 0–1), the lane opponent counted twice, and the
-// threat lines shown with a build.
+// The threat profile of the enemy team (shares 0–1), the lane opponent counted twice, the
+// threat lines shown with a build, and high-visibility actionable team alerts.
 import type { Champion } from '../../data/types.ts';
 import type { TextKey } from '../../shared/json.ts';
 import { hasArchetype as has } from '../archetypes.ts';
 import { FED } from '../live/enemyItems.ts';
-import type { Threats } from '../types.ts';
+import type { TeamAlert, Threats } from '../types.ts';
 
 // weightOf(champion): how dangerous that enemy is in the running match (1 = average);
 // a fed enemy shifts the threat profile towards what they deal.
@@ -38,4 +38,26 @@ export function threatLines(t: Threats, weights: Record<string, number>): TextKe
   if (t.live) lines.push({ key: 'threat.fromItems' });
   for (const [id, w] of Object.entries(weights)) if (w >= FED) lines.push({ key: 'threat.fed', params: { enemy: id } });
   return lines;
+}
+
+export function analyzeTeamAlerts(t: Threats, myHasGrievous = false): TeamAlert[] {
+  if (t.empty) return [];
+  const alerts: TeamAlert[] = [];
+  if (t.healing >= 0.3 && !t.allyGrievous && !myHasGrievous) {
+    alerts.push({ level: 'warn', key: 'alert.noAntiHeal' });
+  } else if (t.healing >= 0.3 && (t.allyGrievous || myHasGrievous)) {
+    alerts.push({ level: 'plus', key: 'alert.hasAntiHeal' });
+  }
+  if (t.ad >= 0.8) {
+    alerts.push({ level: 'warn', key: 'alert.heavyAd', params: { pct: Math.round(t.ad * 100) } });
+  } else if (t.ap >= 0.72) {
+    alerts.push({ level: 'warn', key: 'alert.heavyAp', params: { pct: Math.round(t.ap * 100) } });
+  }
+  if (t.tanks >= 0.42) {
+    alerts.push({ level: 'info', key: 'alert.tankWall' });
+  }
+  if (t.cc >= 2.0) {
+    alerts.push({ level: 'warn', key: 'alert.heavyCc' });
+  }
+  return alerts.slice(0, 4);
 }

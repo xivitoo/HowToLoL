@@ -5,7 +5,19 @@ import { useT } from '../../../shared/i18n/useT.ts';
 import { ItemIcon, useGameData } from '../../database/index.ts';
 import { startersCost } from '../gameModel.ts';
 
-export function NextItemCard({ build, gold, starting }: { build: Build; gold: number; starting: boolean }) {
+export function NextItemCard({
+  build,
+  gold,
+  starting,
+  pinned = false,
+  onUnpin,
+}: {
+  build: Build;
+  gold: number;
+  starting: boolean;
+  pinned?: boolean;
+  onUnpin?: () => void;
+}) {
   const t = useT();
   const data = useGameData();
   if (starting) {
@@ -29,7 +41,17 @@ export function NextItemCard({ build, gold, starting }: { build: Build; gold: nu
   const parts = next.parts || [];
   return (
     <div className={`card hero-card ${missing <= 0 ? 'ready' : ''}`}>
-      <div className="card-kicker">{t('live.nextItem')}</div>
+      <div className="duel-top">
+        <div className="card-kicker">{t('live.nextItem')}</div>
+        {pinned ? (
+          <div className="next-pin-actions">
+            <span className="chip teal">{t('live.pinnedItem')}</span>
+            {onUnpin ? (
+              <button type="button" className="btn ghost xs" onClick={onUnpin}>{t('live.unpinItem')}</button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
       <div className="next-body">
         <ItemIcon id={it.id} size="lg" />
         <div className="next-text">
