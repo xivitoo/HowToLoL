@@ -216,7 +216,8 @@ export class OverlayService {
     const data = this.database.data;
     let payload: WidgetPayload | null = null;
     if (playing && data) {
-      const key = `${widgetKey(playing, oppOverride)}:${focusOverride || ''}:${pinnedItemId || ''}`;
+      const savedFocus = typeof this.builds.savedFocus === 'function' ? this.builds.savedFocus(playing.me.championId) : 'balanced';
+      const key = `${widgetKey(playing, oppOverride)}:${focusOverride || ''}:${savedFocus}:${pinnedItemId || ''}`;
       if (key !== this.modelKey || !this.model) {
         try {
           const nextModel = await buildForGame(this.builds, data, playing, oppOverride, focusOverride, pinnedItemId);

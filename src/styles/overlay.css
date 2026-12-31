@@ -92,10 +92,10 @@ body.overlay-body { display: block; padding: 6px; }
 .w-starters { display: flex; align-items: center; gap: 4px; flex: none; }
 .w-starters .item-icon { width: 32px; height: 32px; border-radius: 6px; }
 .w-next-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.w-next-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.w-next-head { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; min-width: 0; }
 .w-next-name {
   color: var(--gold-hi); font-weight: 700; font-size: 12.5px; line-height: 1.15;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  min-width: 60px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .w-next-head .chip { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 5px; flex: none; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .w-next-sub { display: flex; align-items: center; gap: 5px; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -284,14 +284,16 @@ button.card:hover { border-color: var(--line-gold); }
 .build-controls-row, .live-focus-row {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
 }
+.build-controls-row { margin-bottom: 10px; }
 .focus-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .focus-bar.compact .tab { padding: 5px 11px; font-size: 12px; }
 .focus-tabs { display: inline-flex; flex-wrap: wrap; }
 .focus-suggest { cursor: pointer; font: inherit; transition: border-color 140ms var(--ease), background 140ms var(--ease); }
 .focus-suggest:hover { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 18%, transparent); }
 
-.team-alerts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.team-alerts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; margin-bottom: 10px; }
 
+.champ-note-panel { margin-bottom: 14px; }
 .champ-note { display: grid; gap: 6px; }
 .champ-note-row { display: flex; align-items: center; gap: 8px; }
 .champ-note-input {
@@ -306,6 +308,16 @@ button.card:hover { border-color: var(--line-gold); }
   margin: 0; padding-left: 18px; display: grid; gap: 4px;
   font-size: 13px; line-height: 1.4; color: var(--text);
 }
+
+.buy-step-btn {
+  padding: 4px 2px; margin: -4px -2px; border: 1px solid transparent; border-radius: var(--radius);
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+  transition: border-color 140ms var(--ease), background 140ms var(--ease);
+}
+.buy-step-btn:hover { border-color: var(--line-gold); background: var(--surface-hover-tint); }
+.buy-step.pinned .item-icon { border-color: var(--teal); box-shadow: 0 0 10px color-mix(in srgb, var(--teal) 35%, transparent); }
+.buy-step.pinned .buy-n { border-color: var(--teal); color: var(--teal-hi); }
+.buy-step-btn.pinned { border-color: color-mix(in srgb, var(--teal) 45%, transparent); background: color-mix(in srgb, var(--teal) 10%, transparent); }
 
 .next-pin-actions { display: flex; align-items: center; gap: 6px; }
 .btn.xs { padding: 2px 8px; font-size: 11px; min-height: 0; }

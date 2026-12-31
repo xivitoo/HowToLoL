@@ -160,7 +160,7 @@ export function BuildView() {
             <p className="muted small">{t('build.orderHint')}</p>
             <BuildOrder ids={shown.order} names />
           </div>
-          <div className="panel">
+          <div className="panel champ-note-panel">
             <ChampNoteBox championId={me.id} />
           </div>
           <LoadoutPanels build={shown} />

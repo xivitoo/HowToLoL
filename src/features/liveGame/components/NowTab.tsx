@@ -77,7 +77,7 @@ export function NowTab({
               <div className="card-kicker">{t('live.recommended')}</div>
               {adapted ? <span className="chip plus">{t('live.adaptedToPurchases')}</span> : null}
             </div>
-            <BuildOrder ids={fullIds} owned={model.owned} />
+            <BuildOrder ids={fullIds} owned={model.owned} pinnedId={pinnedItemId} onPin={onSetPinned} />
             {build.threats.length ? <div className="chips live-threats">{build.threats.map((x, i) => <span key={i} className="chip minus">{t(x.key, x.params)}</span>)}</div> : null}
           </div>
           {brief.length ? (
